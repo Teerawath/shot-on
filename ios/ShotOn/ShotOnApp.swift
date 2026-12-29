@@ -26,6 +26,7 @@ struct FrameEditor: UIViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = bridge
         view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.scrollView.bounces = false
         view.isOpaque = false
         view.backgroundColor = UIColor { traits in
             traits.userInterfaceStyle == .dark
