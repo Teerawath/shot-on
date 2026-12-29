@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>กรอบรูป Shot on</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shot on">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#c9cfca,#0f1c1a);--panel:light-dark(#f3f5f2,#182826);--ink:light-dark(#10211e,#e9efea);--soft:light-dark(#4b5b56,#a3b3ad);--line:light-dark(#b4bdb7,#33473f);--red:light-dark(#c9240f,#ff6a52);--on:light-dark(#fff,#1d0a06)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Anuphan,"Noto Sans Thai",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,label,summary,#cv{-webkit-user-select:none;user-select:none}button,label{touch-action:manipulation}
+button,input,select{font:inherit;color:inherit}
+button,.btn{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.go{background:var(--red);color:var(--on);border-color:var(--red);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible,input:focus-visible+span,.btn:focus-within{outline:3px solid var(--red);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{position:relative;z-index:3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:calc(8px + env(safe-area-inset-top,0px)) max(16px,2vw) 8px}
+h1{font-size:24px;line-height:1.2;margin:0;font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1fr);padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+#stage{position:sticky;top:0;z-index:2;background:var(--bg);padding:calc(4px + env(safe-area-inset-top,0px)) 16px 8px;margin-top:calc(0px - env(safe-area-inset-top,0px))}
+html{scroll-padding:calc(34vh + 130px + env(safe-area-inset-top,0px)) 0 84px}
+#view{height:34vh;display:flex;align-items:center;justify-content:center;position:relative}
+#cv{max-width:100%;max-height:100%;box-shadow:0 6px 22px #0004}
+#cv.crop{cursor:grab;touch-action:none}
+#info{margin:8px 0 0;font-size:14px;text-align:center;color:var(--soft);font-variant-numeric:tabular-nums}
+#strip{display:flex;gap:8px;overflow-x:auto;padding:8px 4px 6px}
+#strip div{position:relative;flex:none}
+#strip .t{height:72px;min-height:0;padding:3px;border:2px solid transparent;background:none;border-radius:6px}
+#strip .t[aria-pressed=true]{border-color:var(--red)}
+#strip canvas{height:62px;width:auto;display:block}
+#strip .x{position:absolute;top:0;right:0;min-height:0;width:28px;height:28px;padding:0;border-radius:50%;font-size:18px;line-height:1}
+body.drag{outline:4px dashed var(--red);outline-offset:-8px}
+#panel{background:var(--panel);padding:20px max(16px,2vw) 28px;display:grid;gap:26px;align-content:start}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:10px}
+legend,h2{font-size:18px;font-weight:600;margin:0;padding:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative}
+.chips span{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 13px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.chips i{display:block;border:2px solid currentColor;border-radius:2px;height:20px}
+.chips input:checked+span{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.chips small{font-size:13px;opacity:.8}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.f label{font-size:14px;color:var(--soft);display:grid;gap:4px}
+.f .w{grid-column:1/-1}
+.f input,.f select,#custom{min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:6px 11px;font-size:16px}
+input[type=range]{accent-color:var(--red);padding:0;border:0;background:none}
+.ck{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:8px 0;cursor:pointer}
+.ck input{width:22px;height:22px;accent-color:var(--red);flex:none}
+.note{font-size:14px;color:var(--soft);margin:0}
+#bar{position:fixed;inset:auto 0 0 0;z-index:3;background:var(--panel);border-top:1px solid var(--line);padding:10px max(16px,2vw) calc(10px + env(safe-area-inset-bottom,0px))}
+#bar button{width:100%;font-size:17px}
+#msg{margin:0;padding:10px max(16px,2vw);background:var(--ink);color:var(--panel);font-size:15px}
+#empty{text-align:center;display:grid;gap:12px;justify-items:center}
+@media(min-width:900px){
+ html{scroll-padding:16px 0 90px}
+ main{grid-template-columns:minmax(0,1fr) 420px;padding:0}
+ #stage{height:calc(100vh - 68px);display:flex;flex-direction:column;padding:4px 28px 16px;align-self:start}
+ #view{flex:1;height:auto;min-height:0}
+ #panel{min-height:calc(100vh - 68px);padding:24px 24px 100px}
+ #bar{left:auto;width:420px;padding-inline:24px}
+}
+</style>
+<header><h1>กรอบรูป Shot on</h1><label class="btn">เพิ่มรูป<input class="vh" id="files" type="file" accept="image/*" multiple></label></header>
+<p id="msg" role="status" hidden></p>
+<main>
+<section id="stage" aria-label="ตัวอย่างภาพ">
+ <div id="view"><canvas id="cv" role="img" aria-label="ภาพพร้อมกรอบ"></canvas><div id="empty" hidden><b>ยังไม่มีรูป</b><span>กด “เพิ่มรูป” เลือกได้หลายรูปพร้อมกัน</span></div></div>
+ <p id="info"></p><div id="strip"></div>
+</section>
+<form id="panel">
+ <fieldset><legend>แบบข้อความ EXIF</legend><div class="chips" id="styles"></div><p class="note" id="stylenote"></p></fieldset>
+ <fieldset><legend>ตั้งค่าเร็วตามแพลตฟอร์ม</legend><div class="chips" id="plats"></div>
+ <p class="note">ขนาดที่แนะนำทั่วไป ปรับต่อเองได้ด้านล่าง</p></fieldset>
+ <fieldset><legend>สัดส่วนไฟล์</legend><div class="chips" id="ratios"></div>
+  <div class="chips"><label><input class="vh" type="radio" name="fit" value="pad"><span>เห็นครบทั้งรูป</span></label><label><input class="vh" type="radio" name="fit" value="crop"><span>ครอปให้เต็มกรอบ</span></label></div>
+  <p class="note" id="fitnote"></p>
+  <label class="ck"><input type="checkbox" id="flip"><span>รูปแนวนอนให้กลับสัดส่วนเป็นแนวนอน เช่น 3:4 เป็น 4:3</span></label></fieldset>
+ <fieldset><legend>ขนาดภาพ</legend><div class="chips" id="sizes"></div>
+  <label id="customw" class="note" hidden>ด้านยาว (px)<input id="custom" type="number" inputmode="numeric" min="200" max="12000"></label>
+  <div class="chips" id="basis"><label><input class="vh" type="radio" name="basis" value="photo"><span>วัดที่ตัวรูป</span></label><label><input class="vh" type="radio" name="basis" value="file"><span>วัดทั้งไฟล์รวมกรอบ</span></label></div>
+  <div class="f"><label>คุณภาพไฟล์<select id="fmt"><option value="1">JPEG สูงสุด</option><option value=".92">JPEG ไฟล์เล็กลง</option><option value="png">PNG ไม่บีบอัดแบบสูญเสีย</option></select></label>
+  <label>เพิ่มความคมหลังย่อ<select id="sharp"><option value="0">ไม่เพิ่ม</option><option value=".2">เล็กน้อย</option><option value=".45">มาก</option></select></label></div></fieldset>
+ <fieldset><legend>ข้อความใต้รูปนี้</legend>
+  <div class="f"><label id="w_pre">คำนำ<input id="t_pre"></label><label>กล้อง<input id="t_cam"></label><label>แบรนด์<input id="t_brand"></label><label>ทางยาวโฟกัส<select id="focal"><option value="eq">เทียบฟูลเฟรม</option><option value="real">ระยะจริงของเลนส์</option></select></label><label class="w">ค่ากล้อง<input id="t_exif"></label></div>
+  <p class="note" id="exifnote"></p>
+  <button type="button" id="all">ใช้คำนำ กล้อง และแบรนด์นี้กับทุกรูป</button></fieldset>
+ <fieldset><legend>หน้าตากรอบ</legend><div class="chips" id="colors"></div>
+  <div class="f"><label>ความหนาขอบ<input id="margin" type="range" min="0" max="4" step=".1"></label><label>ขนาดตัวอักษร<input id="text" type="range" min=".6" max="2" step=".05"></label></div>
+  <div class="chips"><label><input class="vh" type="checkbox" id="auto"><span>Auto: ซ้าย บน ขวา ห่างเท่ากัน</span></label></div><p class="note" id="autonote"></p></fieldset>
+ <p class="note">รูปถูกประมวลผลในเครื่องของคุณ ไม่ถูกอัปโหลดไปไหน และไฟล์ที่ได้ไม่มีพิกัด GPS ติดไปด้วย</p>
+</form></main>
+<div id="bar"><button class="go" id="make" type="button">สร้างภาพ</button></div>
+<style>
+dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:min(860px,100vw);max-width:100vw;max-height:92vh;border-radius:12px}
+dialog::backdrop{background:#000a}
+.d{padding:20px 16px;display:grid;gap:14px}
+.d header{padding:0;position:sticky;top:0;background:var(--panel);z-index:1;padding-block:6px}
+progress{width:100%;height:12px;accent-color:var(--red)}
+#outs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+#outs figure{margin:0;display:grid;gap:6px;align-content:end;font-size:14px}
+#outs img{max-width:100%;max-height:240px;box-shadow:0 2px 10px #0004;justify-self:center;-webkit-touch-callout:default}
+#outs figure.ok span::after{content:" ✓ บันทึกแล้ว";font-weight:600}
+.row{display:flex;gap:8px}#save{flex:1}
+</style>
+<dialog id="dlg"><div class="d"><header><h2 id="dt" style="padding:0"></h2><button type="button" id="close">ปิด</button></header>
+<progress id="pg" max="1" value="0"></progress>
+<div class="row" id="saves" hidden><button class="go" id="save" type="button"></button><button id="share" type="button">แชร์</button></div>
+<p class="note" id="dn" role="status"></p><div id="outs"></div>
+</div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+// ---------- options ----------
+const RATIOS=[['orig','ตามรูป',0],['1:1','1:1',1],['4:5','4:5',4/5],['3:4','3:4',3/4],['2:3','2:3',2/3],['9:16','9:16',9/16],['4:3','4:3',4/3],['3:2','3:2',3/2],['16:9','16:9',16/9]];
+const SIZES=[['orig','Original','เท่าไฟล์จริง'],['3840','3840','ด้านยาว'],['2048','2048 × 1365','รูป 3:2'],['1440','1440','ด้านยาว'],['1080','1080','ด้านยาว'],['custom','กำหนดเอง','']];
+const PLATS=[['Lemon8','3:4',1440],['IG โพสต์','4:5',1350],['IG กริด','3:4',1440],['Story / TikTok','9:16',1920],['Facebook','orig',2048],['X','16:9',2048]];
+const COLORS=[['white','ขาว','#ffffff','#000000','#333333','#888888'],['cream','ครีม','#f6f1e6','#1d1a14','#3f392d','#857c6a'],['gray','เทา','#dfe1e0','#0e1110','#333836','#6d7371'],['black','ดำ','#0c0c0c','#ffffff','#d6d6d6','#8f8f8f']];
+const STYLES=[['classic','กลางภาพ','แบบเดิม สองบรรทัดกลางกรอบ',0],['sides','สองฝั่ง','กล้องและแบรนด์ซ้อนกันทางซ้าย ค่ากล้องอยู่ขวา',.135],['cols','ตารางค่า','แยกค่ากล้องเป็นช่อง อ่านง่ายที่สุด',.15],['palette','พาเลตสี','แถบ 5 สีดึงจากรูปแต่ละใบให้เอง',.15],['stamp','บรรทัดเดียว','กล้องซ้าย ค่ากล้องขวา บรรทัดเดียว แถบบางที่สุด',.09]];
+const DEF={style:'classic',ratio:'orig',fit:'pad',flip:false,size:'2048',custom:2048,basis:'photo',fmt:'1',sharp:'.2',focal:'eq',color:'white',margin:1,text:1,auto:false};
+let S={...DEF};try{Object.assign(S,JSON.parse(localStorage.getItem('frame-set')||'{}'))}catch{}
+if(!RATIOS.some(r=>r[0]===S.ratio))S.ratio='orig';if(!COLORS.some(c=>c[0]===S.color))S.color='white';
+if(!STYLES.some(c=>c[0]===S.style))S.style='classic';
+const radio=(name,v,...kids)=>el('label',{},el('input',{className:'vh',type:'radio',name,value:v}),el('span',{},...kids));
+for(const[v,t,r]of RATIOS){const i=el('i');i.style.aspectRatio=r||'2/3';if(!r)i.style.borderStyle='dashed';if(r>1){i.style.height='auto';i.style.width='24px'}$('ratios').append(radio('ratio',v,i,t))}
+for(const[v,t,n]of SIZES)$('sizes').append(radio('size',v,t,el('small',{textContent:n})));
+for(const[v,t,c]of COLORS){const i=el('i');i.style.cssText=`background:${c};width:20px;border-width:1px`;$('colors').append(radio('color',v,i,t))}
+for(const[v,t]of STYLES)$('styles').append(radio('style',v,t));
+PLATS.forEach(([t,r,n],k)=>$('plats').append(radio('plat',k,t,el('small',{textContent:r==='orig'?n+' px':r}))));
+// ---------- EXIF ----------
+function readExif(buf){
+ const b=new Uint8Array(buf);let o=-1;
+ for(let i=0;i<b.length-14;i++)if(b[i]===69&&b[i+1]===120&&b[i+2]===105&&b[i+3]===102&&!b[i+4]&&!b[i+5]&&((b[i+6]===73&&b[i+7]===73)||(b[i+6]===77&&b[i+7]===77))){o=i+6;break}
+ if(o<0)return{};
+ const d=new DataView(buf,o),le=b[o]===73,g={},u16=p=>d.getUint16(p,le),u32=p=>d.getUint32(p,le);
+ const ifd=p=>{const n=u16(p);for(let i=0;i<n;i++){const e=p+2+i*12,tag=u16(e),ty=u16(e+2),c=u32(e+4),sz=({2:1,3:2,4:4,5:8,10:8})[ty];if(!sz)continue;
+  const q=sz*c>4?u32(e+8):e+8;
+  try{if(ty===2){let s='';for(let k=0;k<c&&k<200;k++){const x=d.getUint8(q+k);if(!x)break;s+=String.fromCharCode(x)}g[tag]=s.trim()}
+  else g[tag]=ty===3?u16(q):ty===4?u32(q):u32(q)/(u32(q+4)||1)}catch{}}};
+ try{ifd(u32(4));if(g[34665])ifd(g[34665])}catch{}
+ return g}
+const nice=(n,k=1)=>String(+n.toFixed(k));
+function caption(g){
+ let brand=(g[271]||'').replace(/\b(corporation|corp\.?|co\.,? ?ltd\.?|imaging corp\.?|company)\b/ig,'').trim(),cam=g[272]||'';
+ const w=brand.split(' ')[0];if(w&&cam.toLowerCase().startsWith(w.toLowerCase()+' '))cam=cam.slice(w.length+1);
+ return{pre:'Shot on',cam,brand}}
+function settings(g){
+ const a=[],fr=g[37386],eq=g[41989],f=S.focal==='eq'?(eq||fr):(fr||eq),t=g[33434];
+ if(f)a.push(nice(f)+'mm');if(g[33437])a.push('f/'+nice(g[33437]));
+ if(t)a.push((t>=.3?nice(t):'1/'+Math.round(1/t))+'s');if(g[34855])a.push('ISO'+g[34855]);return a.join('  ')}
+// ---------- layout: sample proportions, measured against the photo's short side ----------
+function layout(p,cap=1){
+ let R=RATIOS.find(r=>r[0]===S.ratio)[2];if(R&&S.flip&&(p.w>p.h)!==(R>1)&&R!==1)R=1/R;
+ let w=p.w,h=p.h,m,c;const ST=STYLES.find(a=>a[0]===S.style)[3],has1=(!ST&&p.t.pre)||p.t.cam||p.t.brand,has2=p.t.exif;
+ const mc=()=>{const u=Math.min(w,h);m=.02564*u*S.margin;c=has1||has2?Math.max(m,(ST||(has1&&has2?.1282:.095))*u*S.text):m};mc();
+ if(R&&S.fit==='crop')for(let i=0;i<40;i++){mc();const nh=(p.w+2*m)/R-m-c;if(nh<=p.h){w=p.w;h=Math.max(nh,p.w*.1)}else{h=p.h;w=Math.min(p.w,Math.max(R*(p.h+m+c)-2*m,p.h*.1))}}
+ mc();
+ // Auto: same gap left, top and right. The rest of the height goes under the photo.
+ let even=!R||S.fit==='crop';if(S.auto&&!even){let e=m;if((w+2*m)/R-h-m<c)e=2/R>1?(h+c-w/R)/(2/R-1):1e9;if(e<=.7*Math.min(w,h)){m=e;even=true}}
+ const W0=w+2*m,H0=h+m+c;let W=W0,H=H0;if(R){if(S.auto&&even&&S.fit!=='crop')H=W0/R;else if(W0/H0<R)W=H0*R;else H=W0/R}
+ const N=S.size==='orig'?0:S.size==='custom'?(+S.custom||2048):+S.size;
+ const want=N?N/(S.basis==='photo'?Math.max(w,h):Math.max(W,H)):1,s=Math.min(1,want)*cap;
+ let ow,oh;if(R){if(R>=1){ow=Math.round(W*s);oh=Math.round(ow/R)}else{oh=Math.round(H*s);ow=Math.round(oh*R)}}else{ow=Math.round(W*s);oh=Math.round(H*s)}
+ let pw=Math.min(ow,Math.round(w*s));if((ow-pw)%2){if(R)pw--;else ow++}
+ const px=(ow-pw)/2,cy=Math.max(0,Math.round(((H-H0)/2+m)*s)),py=even&&(S.auto||Math.abs(cy-px)<3)?px:cy,ph=Math.min(oh,Math.round(h*s));
+ return{ow,oh,pw,ph,px,py,even,sx:(p.w-w)*p.cx,sy:(p.h-h)*p.cy,sw:w,sh:h,u:Math.min(w,h)*s,small:want>1.001,has1,has2}}
+// five colours that stand out in the photo, dark to light
+function palette(p){if(p.pal)return p.pal;const c=el('canvas',{width:64,height:64}),x=c.getContext('2d');x.drawImage(p.th,0,0,64,64);const d=x.getImageData(0,0,64,64).data,B={};
+ for(let i=0;i<d.length;i+=4){const k=(d[i]>>5)<<6|(d[i+1]>>5)<<3|d[i+2]>>5,b=B[k]||=[0,0,0,0];b[0]+=d[i];b[1]+=d[i+1];b[2]+=d[i+2];b[3]++}
+ const all=Object.values(B).map(b=>{const q=[b[0]/b[3],b[1]/b[3],b[2]/b[3]],M=Math.max(...q),m=Math.min(...q);return{q,s:Math.sqrt(b[3])*(.35+(M-m)/(M+30))}}).sort((a,b)=>b.s-a.s),out=[];
+ for(let min=75;out.length<5&&min>=0;min-=15)for(const a of all){if(out.length>4)break;if(!out.includes(a)&&out.every(o=>Math.hypot(...o.q.map((v,i)=>v-a.q[i]))>min))out.push(a)}
+ while(out.length&&out.length<5)out.push(out[out.length-1]);
+ return p.pal=out.map(o=>o.q.map(Math.round)).sort((a,b)=>(a[0]*3+a[1]*6+a[2])-(b[0]*3+b[1]*6+b[2])).map(q=>`rgb(${q})`)}
+const parts=t=>t.trim().split(/\s{2,}/.test(t.trim())?/\s{2,}/:/\s+/).filter(Boolean);
+function design(x,L,p,C){
+ const u=L.u,k=u*S.text,l=L.px,r=l+L.pw,top=L.py+L.ph,t=p.t;
+ const T=(s,X,y,z,w,c,al='left',max=1e9)=>{if(!s)return 0;x.font=`${w} ${z}px ${FF}`;let m=x.measureText(s).width;if(m>max){z*=max/m;x.font=`${w} ${z}px ${FF}`;m=max}x.fillStyle=c;x.textAlign=al;x.fillText(s,X,y);x.textAlign='left';return m};
+ const cam=t.cam||t.brand,br=t.cam?t.brand:'',ex=parts(t.exif),half=L.pw*.47;x.textBaseline='middle';
+ if(S.style==='sides'){
+  T(cam,l,top+.052*k,.03*k,700,C[3],'left',half);T(br,l,top+.087*k,.0175*k,400,C[5],'left',half);
+  T(ex.join('   '),r,top+.066*k,.021*k,500,C[3],'right',half)}
+ else if(S.style==='cols'){
+  const n=ex.length,cw=n?L.pw*.68/n:0,x0=r-cw*n;
+  T(cam,l,top+.06*k,.03*k,700,C[3],'left',n?L.pw*.29:L.pw);T(br,l,top+.096*k,.0165*k,400,C[5],'left',L.pw*.29);
+  ex.forEach((v,i)=>{const X=x0+cw*i,lab=/mm$/i.test(v)?'Focal':/^f/i.test(v)?'Aperture':/^iso/i.test(v)?'ISO':/s$/i.test(v)?'Shutter':'';
+   x.fillStyle=C[5];x.globalAlpha=.45;x.fillRect(X,top+.043*k,Math.max(1,.0014*u),.066*k);x.globalAlpha=1;
+   const pad=.022*u;T(v.replace(/^iso\s*/i,''),X+pad,top+.06*k,.027*k,500,C[3],'left',cw-pad*1.3);T(lab,X+pad,top+.096*k,.0165*k,400,C[5],'left',cw-pad*1.3)})}
+ else if(S.style==='palette'){
+  const g=.0256*u*S.margin,h=.042*u,pal=palette(p);pal.forEach((c,i)=>{const a=Math.round(l+L.pw*i/5),b=Math.round(l+L.pw*(i+1)/5);x.fillStyle=c;x.fillRect(a,Math.round(top+g*.5),b-a,Math.round(h))});
+  const y=top+g*.5+h+.043*k,w=T(cam,l,y,.024*k,700,C[3],'left',L.pw*.25);T(br,l+w+.012*k,y,.019*k,400,C[5],'left',L.pw*.45-w);T(ex.join('   '),r,y,.019*k,400,C[3],'right',L.pw*.5)}
+ else{
+  const w=T(cam,l,top+.046*k,.022*k,700,C[3],'left',L.pw*.25);T(br,l+w+.011*k,top+.046*k,.019*k,400,C[5],'left',L.pw*.45-w);T(ex.join('   '),r,top+.046*k,.019*k,400,C[5],'right',L.pw*.5);}}
+const FF='Inter,Anuphan,"Noto Sans Thai",sans-serif';
+function paint(x,L,p,photo){
+ const C=COLORS.find(c=>c[0]===S.color);x.fillStyle=C[2];x.fillRect(0,0,L.ow,L.oh);photo();if(S.style!=='classic')return design(x,L,p,C);
+ const seg=[[p.t.pre,400,C[5]],[p.t.cam,700,C[3]],[p.t.brand,500,C[4]]].filter(a=>a[0]);
+ const top=L.py+L.ph,k=S.text*L.u;x.textBaseline='middle';x.textAlign='left';
+ const line=(segs,size,y)=>{const gap=size*(segs.length>3?.58:.42),ms=()=>{let t=0;segs.forEach((a,i)=>{x.font=`${a[1]} ${size}px ${FF}`;a.w=x.measureText(a[0]).width;t+=a.w+(i?gap:0)});return t};
+  let t=ms();const max=L.ow*.92;if(t>max){size*=max/t;t=ms()}let X=(L.ow-t)/2;for(const a of segs){x.font=`${a[1]} ${size}px ${FF}`;x.fillStyle=a[2];x.fillText(a[0],X,y);X+=a.w+gap}};
+ if(L.has1)line(seg,.0208*k,top+.0513*k);
+ if(L.has2)line(p.t.exif.split(/\s{2,}/).map(t=>[t,400,C[5]]),.0157*k,top+(L.has1?.0806:.0475)*k)}
+// ---------- photos ----------
+let P=[],cur=0,id=0,sample=false;
+const loadImg=u=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=u});
+async function addOne(file,name,preset){
+ const url=URL.createObjectURL(file);
+ try{const img=await loadImg(url);if(!img.naturalWidth)throw 0;const w=img.naturalWidth,h=img.naturalHeight,k=Math.min(1,1200/Math.max(w,h)),th=el('canvas',{width:Math.round(w*k),height:Math.round(h*k)});
+ const x=th.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,th.width,th.height);x.imageSmoothingQuality='high';x.drawImage(img,0,0,th.width,th.height);
+ const g=preset||readExif(await file.slice(0,1048576).arrayBuffer());
+ return{id:++id,url,name,w,h,th,g,cx:.5,cy:.5,auto:true,t:{...caption(g),exif:settings(g)}}}catch{URL.revokeObjectURL(url);return null}}
+let msgT;const say=t=>{$('msg').textContent=t;$('msg').hidden=!t;clearTimeout(msgT);if(t)msgT=setTimeout(()=>$('msg').hidden=true,7000)};
+let adding=Promise.resolve();
+function add(list){list=[...list];adding=adding.then(async()=>{
+ const bad=[];let n=0;
+ for(const f of list){say(`กำลังเปิดรูป ${++n} จาก ${list.length}`);const p=await addOne(f,f.name);if(!p){bad.push(f.name);continue}
+  if(sample){P.forEach(q=>URL.revokeObjectURL(q.url));P=[];cur=0;sample=false}P.push(p);all()}
+ say(bad.length?`เปิดไม่ได้ ${bad.length} ไฟล์: ${bad.slice(0,3).join(', ')} ลองแปลงเป็น JPEG ก่อน`:'')})}
+// ---------- screen ----------
+function drawTo(cv,p,box){const L=layout(p),k=Math.min(box.w/L.ow,box.h/L.oh);cv.width=Math.max(1,Math.round(L.ow*k));cv.height=Math.max(1,Math.round(L.oh*k));const x=cv.getContext('2d'),q=p.th.width/p.w;x.scale(cv.width/L.ow,cv.height/L.oh);x.imageSmoothingQuality='high';
+ paint(x,L,p,()=>x.drawImage(p.th,L.sx*q,L.sy*q,L.sw*q,L.sh*q,L.px,L.py,L.pw,L.ph));return L}
+function stage(){
+ const p=P[cur];$('cv').hidden=!p;$('empty').hidden=!!p;$('make').disabled=!p;
+ $('make').textContent=P.length?`สร้างภาพ ${P.length} รูป`:'สร้างภาพ';if(!p){$('info').textContent='';return}
+ const r=$('view').getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1),L=layout(p),k=Math.min(r.width/L.ow,(r.height-4)/L.oh);
+ drawTo($('cv'),p,{w:L.ow*k*d,h:L.oh*k*d});$('cv').style.width=L.ow*k+'px';$('cv').style.height=L.oh*k+'px';
+ $('cv').classList.toggle('crop',S.fit==='crop'&&S.ratio!=='orig');
+ $('info').textContent=`${sample?'รูปตัวอย่าง  ':''}ไฟล์ ${L.ow} × ${L.oh} px, ตัวรูป ${L.pw} × ${L.ph} px${L.small?' (ต้นฉบับเล็กกว่าที่เลือก จึงไม่ขยาย)':''}`}
+function autoNote(){const p=P[cur];if(!S.auto||!p){$('autonote').textContent='';return}
+ const L=layout(p),bad=P.filter(q=>!layout(q).even).length;
+ $('autonote').textContent=(L.even?`รูปนี้ห่างซ้าย บน ขวา ด้านละ ${L.px} px ส่วนที่เหลืออยู่ด้านล่าง slider คือความหนาขั้นต่ำ`:'รูปนี้ทำขอบให้เท่ากันไม่ได้ในสัดส่วนนี้ เพราะรูปจะเล็กเกินไป เลือก “ครอปให้เต็มกรอบ” หรือเปลี่ยนสัดส่วนแทน')+(bad&&P.length>1?` (ทำไม่ได้ ${bad} จาก ${P.length} รูป)`:'')}
+function strip(){$('strip').hidden=P.length<2&&!P.length;$('strip').replaceChildren(...P.map((p,i)=>{const c=el('canvas');drawTo(c,p,{w:260,h:124});
+ return el('div',{},el('button',{type:'button',className:'t',ariaPressed:String(i===cur),ariaLabel:'เลือก '+p.name,onclick(){cur=i;all()}},c),el('button',{type:'button',className:'x',textContent:'×',ariaLabel:'ลบ '+p.name,onclick(){URL.revokeObjectURL(p.url);P.splice(i,1);cur=Math.max(0,Math.min(cur-(i<cur),P.length-1));all()}}))}))}
+function fields(){const p=P[cur];for(const k of['pre','cam','brand','exif']){$('t_'+k).disabled=!p;if(document.activeElement!==$('t_'+k))$('t_'+k).value=p?p.t[k]:''}
+ $('exifnote').textContent=!p?'':Object.keys(p.g).length?'อ่านค่าจากไฟล์ให้แล้ว แก้เองได้':'รูปนี้ไม่มีข้อมูลกล้องในไฟล์ พิมพ์เองได้'}
+let raf;function all(){fields();cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const s=$('strip').scrollLeft;stage();autoNote();strip();$('strip').scrollLeft=s})}
+function form(){
+ for(const n of['ratio','fit','size','basis','color','style'])for(const e of document.getElementsByName(n))e.checked=e.value===String(S[n]);
+ for(const n of['custom','fmt','sharp','focal','margin','text'])$(n).value=S[n];$('flip').checked=S.flip;$('auto').checked=S.auto;
+ $('stylenote').textContent=STYLES.find(a=>a[0]===S.style)[2];$('w_pre').hidden=S.style!=='classic';
+ $('customw').hidden=S.size!=='custom';$('basis').hidden=S.size==='orig';
+ $('fitnote').textContent=S.ratio==='orig'?'กรอบพอดีกับรูปแบบตัวอย่าง ไม่ต้องครอป':S.fit==='crop'?'ลากที่รูปตัวอย่างเพื่อเลื่อนส่วนที่จะเก็บไว้':'ไม่ตัดรูป แต่เติมพื้นที่กรอบให้ได้สัดส่วน'}
+$('panel').onsubmit=e=>e.preventDefault();
+$('panel').addEventListener('input',e=>{const t=e.target,p=P[cur];
+ if(t.id.startsWith('t_')){if(p){p.t[t.id.slice(2)]=t.value;if(t.id==='t_exif')p.auto=false}}
+ else if(t.name==='plat'){const[,r,n]=PLATS[t.value];S.ratio=r;S.basis='file';if(SIZES.some(s=>s[0]===''+n))S.size=''+n;else{S.size='custom';S.custom=n}}
+ else{if(t.name)S[t.name]=t.value;else S[t.id]=t.type==='checkbox'?t.checked:t.type==='range'?+t.value:t.value;
+  if(/^(ratio|size|basis)$/.test(t.name)||t.id==='custom')for(const q of document.getElementsByName('plat'))q.checked=false;
+  if(t.id==='focal')P.forEach(q=>{if(q.auto)q.t.exif=settings(q.g)})}
+ try{localStorage.setItem('frame-set',JSON.stringify(S))}catch{}
+ if(t.id!=='custom')form();all()});
+$('all').onclick=()=>{const p=P[cur];if(!p)return;P.forEach(q=>Object.assign(q.t,{pre:p.t.pre,cam:p.t.cam,brand:p.t.brand}));say('ใช้กับทุกรูปแล้ว');all()};
+$('files').onchange=e=>{add(e.target.files);e.target.value=''};
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');add([...e.dataTransfer.files].filter(f=>/^image\//.test(f.type)||/\.(hei[cf]|jpe?g|png|webp)$/i.test(f.name)))});
+{let d;const c=$('cv');c.onpointerdown=e=>{if(!c.classList.contains('crop'))return;c.setPointerCapture(e.pointerId);d=[e.clientX,e.clientY]};
+c.onpointermove=e=>{if(!d)return;const p=P[cur],L=layout(p),k=L.sw/L.pw*L.ow/c.clientWidth,cl=v=>Math.max(0,Math.min(1,v));if(p.w-L.sw>1)p.cx=cl(p.cx-(e.clientX-d[0])*k/(p.w-L.sw));if(p.h-L.sh>1)p.cy=cl(p.cy-(e.clientY-d[1])*k/(p.h-L.sh));d=[e.clientX,e.clientY];stage()};
+c.onpointerup=c.onpointercancel=()=>{if(d){d=0;strip()}}}
+const ro=new ResizeObserver(()=>stage());ro.observe($('view'));
+// ---------- high quality resize: Lanczos-3, then optional unsharp ----------
+function lanczos(src,sw,sh,dw,dh,amt){
+ const kern=(n,m)=>{const r=n/m,f=Math.max(1,r),a=3*f,out=[];for(let i=0;i<m;i++){const c=(i+.5)*r-.5,lo=Math.ceil(c-a),hi=Math.floor(c+a),w=[];let s=0;for(let j=lo;j<=hi;j++){const t=(j-c)/f,q=Math.PI*t,v=Math.abs(t)<1e-6?1:Math.abs(t)>=3?0:3*Math.sin(q)*Math.sin(q/3)/(q*q);w.push(v);s+=v}out.push([lo,Float32Array.from(w,v=>v/s)])}return out};
+ const kx=kern(sw,dw),ky=kern(sh,dh),tmp=new Float32Array(dw*sh*3),out=new Uint8ClampedArray(dw*dh*4);
+ for(let y=0;y<sh;y++)for(let x=0;x<dw;x++){const[lo,w]=kx[x];let r=0,g=0,b=0;for(let k=0;k<w.length;k++){let j=lo+k;j=j<0?0:j>=sw?sw-1:j;const o=(y*sw+j)*4,v=w[k];r+=src[o]*v;g+=src[o+1]*v;b+=src[o+2]*v}const t=(y*dw+x)*3;tmp[t]=r;tmp[t+1]=g;tmp[t+2]=b}
+ const n=dw*3,row=new Float32Array(n);
+ for(let y=0;y<dh;y++){const[lo,w]=ky[y];row.fill(0);for(let k=0;k<w.length;k++){let j=lo+k;j=j<0?0:j>=sh?sh-1:j;const o=j*n,v=w[k];for(let i=0;i<n;i++)row[i]+=tmp[o+i]*v}for(let x=0,o=y*dw*4,i=0;x<dw;x++,o+=4){out[o]=row[i++];out[o+1]=row[i++];out[o+2]=row[i++];out[o+3]=255}}
+ if(!amt)return out;const f=new Uint8ClampedArray(out),W=dw*4;
+ for(let y=1;y<dh-1;y++)for(let x=1;x<dw-1;x++){const o=y*W+x*4;for(let c=o;c<o+3;c++){const bl=(out[c]*4+(out[c-4]+out[c+4]+out[c-W]+out[c+W])*2+out[c-W-4]+out[c-W+4]+out[c+W-4]+out[c+W+4])/16;f[c]=out[c]+(out[c]-bl)*amt*1.6}}
+ return f}
+let wk,wfail=false;
+function resample(d,dw,dh,amt){if(!wfail)try{wk||=new Worker(URL.createObjectURL(new Blob([lanczos.toString()+';onmessage=e=>{const[s,a,b,c,d,m]=e.data,r=lanczos(s,a,b,c,d,m);postMessage(r,[r.buffer])}'],{type:'text/javascript'})));
+  return new Promise(ok=>{wk.onmessage=e=>ok(e.data);wk.onerror=()=>{wfail=true;ok(lanczos(d.data,d.width,d.height,dw,dh,amt))};wk.postMessage([d.data,d.width,d.height,dw,dh,amt])})}catch{wfail=true}
+ return Promise.resolve(lanczos(d.data,d.width,d.height,dw,dh,amt))}
+const mk=(w,h)=>{const c=el('canvas',{width:w,height:h}),x=c.getContext('2d');if(!x)throw Error('canvas');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';return[c,x]};
+const fits=(w,h)=>{let c;try{c=el('canvas',{width:w,height:h});const x=c.getContext('2d');x.fillRect(w-1,h-1,1,1);return x.getImageData(w-1,h-1,1,1).data[3]===255}catch{return false}finally{if(c)c.width=c.height=0}};
+async function render(p){
+ let cap=1,L=layout(p);while(!fits(L.ow,L.oh)&&cap>.2){cap*=.92;L=layout(p,cap)}
+ const img=await loadImg(p.url),[out,x]=mk(L.ow,L.oh);let photo;
+ const r=L.sw/L.pw;
+ if(r<1.002){x.imageSmoothingEnabled=L.pw!==Math.round(L.sw);photo=()=>x.drawImage(img,Math.round(L.sx),Math.round(L.sy),Math.min(L.pw,p.w),Math.min(L.ph,p.h),L.px,L.py,L.pw,L.ph)}
+ else{let n=1;while(r/(n*2)>=1)n*=2;let k=1,cw=Math.round(L.sw),ch=Math.round(L.sh),src=img,sr=[L.sx,L.sy,L.sw,L.sh];
+  if(cw*ch>16e6&&n===1)photo=()=>x.drawImage(img,L.sx,L.sy,L.sw,L.sh,L.px,L.py,L.pw,L.ph);
+  else{let c,cx;do{if(k<n){k*=2;cw=Math.round(L.sw/k);ch=Math.round(L.sh/k)}[c,cx]=mk(cw,ch);cx.drawImage(src,...sr,0,0,cw,ch);if(src!==img)src.width=0;src=c;sr=[0,0,cw,ch]}while(k<n);
+   const d=cx.getImageData(0,0,cw,ch);c.width=0;const o=await resample(d,L.pw,L.ph,+S.sharp),[pc,pcx]=mk(L.pw,L.ph);pcx.putImageData(new ImageData(o,L.pw,L.ph),0,0);photo=()=>{x.drawImage(pc,L.px,L.py);pc.width=0}}}
+ paint(x,L,p,photo);const png=S.fmt==='png';
+ const blob=await new Promise(ok=>out.toBlob(ok,png?'image/png':'image/jpeg',png?undefined:+S.fmt));out.width=0;if(!blob)throw Error('encode');
+ return{blob,L,cap,ext:png?'png':'jpg'}}
+// ---------- saving: the iPhone app writes to Photos itself, a browser uses the share sheet or a download ----------
+const app=window.webkit?.messageHandlers?.photos;
+const b64=b=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(b)});
+const asFiles=l=>l.map(o=>new File([o.blob],o.name,{type:o.blob.type}));
+const canShare=l=>{try{return !!navigator.canShare?.({files:asFiles(l)})}catch{return false}};
+const download=o=>{const a=el('a',{href:o.url,download:o.name});document.body.append(a);a.click();a.remove()};
+const done=o=>{o.ok=true;o.fig.classList.add('ok')};
+const REASON={denied:'ยังไม่ได้อนุญาตให้เพิ่มรูป ไปที่ ตั้งค่า > แอป > Shot on > รูปภาพ แล้วเลือก “เพิ่มรูปภาพเท่านั้น”',full:'พื้นที่ในเครื่องไม่พอ ลบไฟล์บางส่วนแล้วกดบันทึกอีกครั้ง'};
+const reason=e=>REASON[String(e?.message||e).match(/denied|full/)?.[0]]||'บันทึกไม่สำเร็จ ลองกดอีกครั้ง';
+let busy=false;
+async function lock(f){if(busy)return;busy=true;$('save').disabled=$('share').disabled=true;try{await f()}finally{busy=false;$('save').disabled=$('share').disabled=false}}
+async function shareWeb(l){try{await navigator.share({files:asFiles(l)});return true}catch(e){$('dn').textContent=e?.name==='AbortError'?'ยกเลิกแล้ว กดใหม่ได้':'เปิดหน้าต่างแชร์ไม่ได้ กดค้างที่รูปเพื่อบันทึกแทน';return false}}
+// already saved photos are skipped, so a retry after an error never makes duplicates
+const saveAll=l=>lock(async()=>{
+ const me=run;if(l.every(o=>o.ok))l.forEach(o=>{o.ok=false;o.fig.classList.remove('ok')});
+ const left=l.filter(o=>!o.ok);
+ if(app){let n=0;$('pg').hidden=false;$('pg').value=0;
+  try{for(const o of left){$('dn').textContent=`กำลังบันทึก ${n+1} จาก ${left.length}`;await app.postMessage({op:'save',name:o.name,data:await b64(o.blob)});if(me!==run)return;done(o);$('pg').value=++n/left.length}
+   $('dn').textContent=`บันทึกเข้ารูปภาพแล้ว ${n} รูป`}
+  catch(e){if(me===run)$('dn').textContent=(n?`บันทึกแล้ว ${n} รูป เหลือ ${left.length-n} รูป · `:'')+reason(e)}
+  finally{if(me===run){$('pg').hidden=true;label()}}}
+ else if(canShare(left)){if(await shareWeb(left)&&me===run)$('dn').textContent='ส่งไปยังแผ่นแชร์แล้ว'}
+ else{for(const o of left){download(o);done(o);await new Promise(r=>setTimeout(r,300))}if(me===run)$('dn').textContent=`ดาวน์โหลด ${left.length} รูปแล้ว`}});
+const shareAll=()=>lock(async()=>{const me=run;
+ if(!app){await shareWeb(O);return}
+ try{for(let i=0;i<O.length;i++){$('dn').textContent=`กำลังเตรียมรูป ${i+1} จาก ${O.length}`;await app.postMessage({op:'stage',first:i===0,name:O[i].name,data:await b64(O[i].blob)});if(me!==run)return}
+  await app.postMessage({op:'share'});$('dn').textContent=''}
+ catch(e){if(me===run)$('dn').textContent=reason(e)}});
+// ---------- export ----------
+let O=[],run=0;const mb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB';
+const label=()=>{const n=O.filter(o=>!o.ok).length;$('save').textContent=O.length>1&&n&&n<O.length?`บันทึกต่อ เหลือ ${n} รูป`:!n?'บันทึกอีกครั้ง':O.length>1?`บันทึกทั้งหมด ${O.length} รูป`:'บันทึกรูปนี้'};
+$('make').onclick=async()=>{if(busy)return;const me=++run,list=[...P],used={};O.forEach(o=>URL.revokeObjectURL(o.url));O=[];$('outs').replaceChildren();$('saves').hidden=true;$('pg').hidden=false;$('pg').value=0;$('dn').textContent='';$('dlg').showModal();
+ const bad=[],cut=[];try{await Promise.all(['400','500','700'].map(w=>document.fonts.load(w+' 20px Inter')))}catch{}
+ for(let i=0;i<list.length;i++){const p=list[i];$('dt').textContent=`กำลังสร้าง ${i+1} จาก ${list.length}`;await new Promise(r=>setTimeout(r,30));if(me!==run)return;
+  try{const r=await render(p);if(me!==run)return;let b=p.name.replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|]/g,'_')+'_frame',n=b;for(let k=2;used[n];k++)n=b+'_'+k;used[n]=1;
+   const o={name:n+'.'+r.ext,blob:r.blob,url:URL.createObjectURL(r.blob)};O.push(o);if(r.cap<1)cut.push(p.name);
+   $('outs').append(o.fig=el('figure',{},el('img',{src:o.url,alt:o.name}),el('span',{textContent:`${r.L.ow} × ${r.L.oh} px, ${mb(o.blob.size)}`})))}
+  catch(e){console.error(e);bad.push(p.name)}$('pg').value=(i+1)/list.length}
+ $('pg').hidden=true;$('dt').textContent=`เสร็จแล้ว ${O.length} รูป`;
+ $('dn').textContent=[bad.length&&`สร้างไม่ได้: ${bad.join(', ')} ลองเลือกขนาดเล็กลง`,cut.length&&`iPhone รับภาพใหญ่ขนาดนั้นไม่ได้ จึงย่อลงเท่าที่ทำได้ ${cut.length} รูป`].filter(Boolean).join(' · ');
+ $('saves').hidden=!O.length;$('share').hidden=!app&&!canShare(O);label()};
+$('save').onclick=()=>saveAll(O);$('share').onclick=shareAll;
+$('close').onclick=()=>$('dlg').close();$('dlg').onclose=()=>{run++};
+// ---------- start ----------
+form();stage();document.fonts?.ready.then(()=>all());
+Promise.all(['400','500','700'].map(w=>document.fonts.load(w+' 20px Inter'))).then(all).catch(()=>{});
+if(/^https?:$/.test(location.protocol))navigator.serviceWorker?.register('sw.js').catch(()=>{});
+}
+</script></body></html>
