@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>ห้องล้างฟิล์ม</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="แต่งรูปด้วยสูตร film simulation นำเข้าสูตรจากรูปแคปได้ ทุกอย่างทำงานในเครื่อง">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ห้องล้างฟิล์ม"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#006b3c"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<link rel="stylesheet" href="../web/fonts.css">
+<link rel="stylesheet" href="style.css"></head><body>
+<header id="top"><h1>ห้องล้างฟิล์ม</h1><button id="open">เปิดรูป</button><button id="save" class="solid">บันทึกรูป</button></header>
+<main>
+<section id="stage" aria-label="ภาพตัวอย่าง">
+  <canvas id="view" role="img" aria-label="ภาพที่แต่งแล้ว"></canvas>
+  <div id="bar"><span id="now"></span><button id="cmp" aria-pressed="false">ดูต้นฉบับ</button></div>
+</section>
+<section id="panel">
+  <nav role="tablist" id="tabs"><button role="tab" data-t="film">ฟิล์ม</button><button role="tab" data-t="tune">ปรับภาพ</button><button role="tab" data-t="frame">กรอบ</button></nav>
+  <div id="film" class="pane">
+    <button id="import" class="red">นำเข้าสูตรจากรูปแคป</button>
+    <p class="hint">เลือกได้หลายรูป วางหรือลากรูปมาก็ได้ หรือ <button id="blank" class="link">กรอกเอง</button></p>
+    <details id="pbox"><summary>วางข้อความสูตรแทนรูป</summary><p class="hint">บน iPhone แตะค้างที่ตัวหนังสือในรูปแคป เลือกคัดลอก แล้วมาวางตรงนี้</p><textarea id="ptext" rows="5" aria-label="ข้อความสูตร" placeholder="Film Simulation: Classic Chrome&#10;Highlight: -1"></textarea><button id="pgo">อ่านสูตรจากข้อความ</button></details>
+    <div id="job" hidden role="status"><span id="jobt"></span><button id="stop">หยุด</button></div>
+    <input id="q" type="search" placeholder="ค้นหาชื่อหรือฟิล์ม" aria-label="ค้นหาสูตร">
+    <h2>สูตรของฉัน <small id="cnt"></small></h2><p id="note" class="hint" hidden></p>
+    <div id="mine" class="grid"></div>
+    <div id="info"></div>
+    <div class="row"><button id="backup">สำรองสูตร</button><button id="restore">กู้คืนจากไฟล์</button></div>
+    <h2>ฟิล์มพื้นฐาน</h2><div id="stock" class="grid"></div>
+    <p class="hint">รูปและสูตรอยู่ในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลด โทนทั้งหมดปรับเลียนแบบด้วยมือ ใกล้เคียงแต่ไม่ใช่ข้อมูลสีของ Fujifilm ภาพตัวอย่างถ้วยกาแฟ: Rachel Michetti (CC0)</p>
+  </div>
+  <div id="tune" class="pane" hidden></div>
+  <div id="frame" class="pane" hidden></div>
+  <form id="edit" class="pane" hidden autocomplete="off"></form>
+</section>
+</main>
+<div id="toast" role="status" hidden><span></span><button></button></div>
+<div id="out" role="dialog" aria-label="บันทึกรูป" hidden><p id="outt"></p><img alt="ภาพที่แต่งเสร็จแล้ว"><div class="row"><button id="outgo">บันทึก / แชร์</button><button id="outx">ปิด</button></div></div>
+<input id="fPhoto" type="file" accept="image/*" hidden><input id="fShot" type="file" accept="image/*" multiple hidden>
+<input id="fBack" type="file" accept=".json,application/json" hidden>
+<script src="engine.js"></script><script src="reader.js"></script><script src="app.js"></script>
+</body></html>
