@@ -14,7 +14,7 @@ const START = [
   { id: 'start-retro', at: 1, name: 'Club De Retro CC', sim: 'Classic Chrome', highlight: -1, shadow: -1, cce: 'Strong', iso: 'Auto', notes: 'FUJIFILM X100VI, แฟลชในตัว M 1/1\nจาก @clubderetro' },
 ];
 function load() { const l = store.get('film-recipes', null); return Array.isArray(l) ? l.filter(x => x && x.id) : START; }
-let mine = load().map(clean), draft = null, queue = [], photo = null, exif = {}, showSrc = false;
+let mine = load().map(clean), draft = null, queue = [], photo = null, photoExif = {}, showSrc = false;
 const byId = id => mine.find(r => r.id === id) || STOCK.find(r => r.id === id);
 const current = () => draft || byId(S.sel) || STOCK[0];
 const keep = () => store.set('film-ui', { sel: S.sel, tab: S.tab, frame: S.frame, dark: S.dark, cam: S.cam });
@@ -60,8 +60,8 @@ function readExif(buf) {
   }
   return o;
 }
-const camName = () => S.cam || (exif.model ? (/fuji|sony|nikon|canon|ricoh|leica|panasonic/i.test(exif.make || '') && !exif.model.toLowerCase().includes(exif.make.toLowerCase().split(' ')[0]) ? exif.make + ' ' : '') + exif.model : '');
-const shotLine = () => [exif.mm && exif.mm + 'mm', exif.f && 'f/' + +exif.f.toFixed(1), exif.t && (exif.t < .4 ? '1/' + Math.round(1 / exif.t) : +exif.t.toFixed(1)) + 's', exif.iso && 'ISO ' + exif.iso].filter(Boolean).join('  ');
+const camName = (exif = photoExif) => S.cam || (exif.model ? (/fuji|sony|nikon|canon|ricoh|leica|panasonic/i.test(exif.make || '') && !exif.model.toLowerCase().includes(exif.make.toLowerCase().split(' ')[0]) ? exif.make + ' ' : '') + exif.model : '');
+const shotLine = (exif = photoExif) => [exif.mm && exif.mm + 'mm', exif.f && 'f/' + +exif.f.toFixed(1), exif.t && (exif.t < .4 ? '1/' + Math.round(1 / exif.t) : +exif.t.toFixed(1)) + 's', exif.iso && 'ISO ' + exif.iso].filter(Boolean).join('  ');
 
 const idb = (mode, f) => new Promise(ok => { try { const q = indexedDB.open('filmlab', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onerror = () => ok(); q.onsuccess = () => { try { const r = f(q.result.transaction('p', mode).objectStore('p')); r.onsuccess = () => ok(r.result); r.onerror = () => ok(); } catch { ok(); } }; } catch { ok(); } });
 let loadN = 0;
@@ -69,7 +69,7 @@ async function setPhoto(blob, save) {
   const n = ++loadN; let im;
   try { im = await decode(blob); } catch { toast('เปิดรูปนี้ไม่ได้ ลองใช้ไฟล์ JPG, PNG หรือ WebP'); return; }
   const ex = await blob.slice(0, 262144).arrayBuffer().then(readExif).catch(() => ({})); if (n !== loadN) return;
-  photo = blob; exif = ex;
+  photo = blob; photoExif = ex;
   if (big) { big.source(fit(im, 1600)); small.source(fit(im, 220)); }
   if (save) idb('readwrite', s => s.put(blob, 'last'));
   if ($('camin')) $('camin').placeholder = camName() || 'เช่น FUJIFILM X100VI';
@@ -111,7 +111,7 @@ function rows(r) {
     ['Sharpness', sg(r.sharpness)], ['Noise red.', sg(r.nr)], ['Clarity', sg(r.clarity)], ['Grain', r.grain === 'Off' ? 'Off' : r.grain + ', ' + r.grainSize], ['Color Chrome', r.cce], ['FX Blue', r.ccb], r.iso && ['ISO', r.iso], r.ev && ['Exposure', r.ev]].filter(Boolean);
 }
 const FONT = 'Inter,Anuphan,system-ui,sans-serif';
-function compose(cv, img, r) {
+function compose(cv, img, r, ex) {
   const w = img.width, h = img.height, f = S.frame, u = Math.sqrt(w * h) / 100, x = cv.getContext('2d');
   const list = rows(r), narrow = w < h * 1.15, cols = narrow ? 2 : 4, nr = Math.ceil(list.length / cols);
   let l = 0, t = 0, b = 0;
@@ -120,7 +120,7 @@ function compose(cv, img, r) {
   const paper = S.dark ? '#111312' : '#fff', ink = S.dark ? '#f3f5f3' : '#151a17', mut = S.dark ? '#a5ada8' : '#66706a';
   x.fillStyle = paper; x.fillRect(0, 0, W, H); x.drawImage(img, Math.round(l), Math.round(t));
   if (f === 'none') return;
-  const name = r.name || 'สูตรใหม่', film = name === r.sim ? '' : r.sim, cam = camName(), sl = shotLine(), col = Film.SIMS[r.sim].col, by = t + h;
+  const name = r.name || 'สูตรใหม่', film = name === r.sim ? '' : r.sim, cam = camName(ex), sl = shotLine(ex), col = Film.SIMS[r.sim].col, by = t + h;
   const txt = (s, px, py, size, wt, color, al = 'left', max = W) => {
     x.textAlign = al; x.textBaseline = 'middle'; x.fillStyle = color; x.font = `${wt} ${size}px ${FONT}`;
     const m = x.measureText(s).width; if (m > max) x.font = `${wt} ${size * max / m}px ${FONT}`; x.fillText(s, px, py);
@@ -178,10 +178,11 @@ function del(r) {
     () => { if (r.shot && !mine.some(x => x.shot === r.shot)) idb('readwrite', s => s.delete('shot:' + r.shot)); });
 }
 function note(s) { $('note').hidden = !s; $('note').textContent = s || ''; }
-async function send(file) { // share sheet on the phone, download elsewhere
-  let can = false; try { can = touch && navigator.canShare?.({ files: [file] }); } catch {}
-  if (can) { try { await navigator.share({ files: [file] }); return true; } catch (e) { if (e?.name === 'AbortError') return false; } }
-  const a = el('a', { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
+async function send(...files) { // share sheet on the phone, download elsewhere
+  let can = false; try { can = touch && navigator.canShare?.({ files }); } catch {}
+  if (can) { try { await navigator.share({ files }); return true; } catch (e) { if (e?.name === 'AbortError') return false; } }
+  for (const file of files) { const a = el('a', { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); if (files.length > 1) await new Promise(ok => setTimeout(ok, 300)); }
+  return true;
 }
 const backup = () => send(new File([JSON.stringify({ app: 'film-lab', recipes: mine.map(({ shot, ...r }) => r) }, null, 1)], 'film-recipes.json', { type: 'application/json' }));
 async function restore(f) {
@@ -274,6 +275,7 @@ function frame() {
 }
 
 // ---------- save ----------
+const jpeg = (blob, name, id = Date.now().toString(36)) => new File([blob], (name || 'film').replace(/[\\/:*?"<>|]+/g, '-').trim() + '-' + id + '.jpg', { type: 'image/jpeg' });
 async function save() {
   if (!photo || !big) return; const b = $('save'); b.disabled = true; b.textContent = 'กำลังบันทึก…';
   let blob; const r = { ...current() }, lt = lutFor(r, 33, adj());
@@ -283,10 +285,97 @@ async function save() {
   } catch { toast('สร้างไฟล์ไม่สำเร็จ ภาพอาจใหญ่เกินไปสำหรับเครื่องนี้'); }
   finally { try { small.source(fit(await decode(photo), 220)); small.canvas.width = 1; } catch {} thumbs(); }
   b.disabled = false; b.textContent = 'บันทึกรูป'; if (!blob) return;
-  const file = new File([blob], (r.name || 'film').replace(/[\\/:*?"<>|]+/g, '-').trim() + '-' + Date.now().toString(36) + '.jpg', { type: 'image/jpeg' });
+  const file = jpeg(blob, r.name);
   const o = $('out'), i = o.querySelector('img'), u = i.src = URL.createObjectURL(blob); $('outt').textContent = touch ? 'กดปุ่มบันทึกแล้วเลือก “บันทึกภาพ” หรือแตะค้างที่รูป' : 'รูปพร้อมแล้ว'; o.hidden = false; $('outgo').focus();
   $('outgo').onclick = async () => { if (await send(file) && !touch) $('outt').textContent = 'ดาวน์โหลดแล้ว'; }; $('outx').onclick = () => { o.hidden = true; i.removeAttribute('src'); URL.revokeObjectURL(u); };
 }
+
+// ---------- camera ----------
+// Live view: video frame -> small canvas -> the same shader as the editor. A shot is the full video frame.
+const RATIO = { '4:3': 4 / 3, '3:2': 3 / 2, '1:1': 1, '16:9': 16 / 9 };
+const C = { on: false, front: false, ratio: '4:3', ev: 0, ...store.get('film-cam', {}), stream: null, busy: 0 };
+C.on = false; C.stream = null; C.busy = 0;
+const vid = el('video', { muted: true, playsInline: true, autoplay: true }); vid.setAttribute('playsinline', '');
+let lens = null, seq = 0, tick = 0;
+const keepCam = () => store.set('film-cam', { front: C.front, ratio: C.ratio, ev: C.ev });
+function crop() { // centre crop of the current frame, following the way the phone is held
+  const w = vid.videoWidth, h = vid.videoHeight, q = RATIO[C.ratio], a = w >= h ? q : 1 / q;
+  const cw = Math.min(w, h * a), ch = Math.min(h, w / a); return [(w - cw) / 2, (h - ch) / 2, cw, ch];
+}
+function grab(cv, edge) {
+  const [x, y, w, h] = crop(), k = Math.min(1, edge / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } cv.getContext('2d').drawImage(vid, x, y, w, h, 0, 0, W, H); return cv;
+}
+const liveCv = el('canvas'), camLut = r => lutFor(r, 33, { ev: C.ev, warm: 0, tint: 0 });
+function live() {
+  if (!C.on) return;
+  if (vid.readyState >= 2 && vid.videoWidth) {
+    lens.source(grab(liveCv, 1080)); const r = byId(S.sel) || STOCK[0], o = lens.draw(r, camLut(r)), v = $('cview');
+    if (v.width !== o.width || v.height !== o.height) { v.width = o.width; v.height = o.height; } v.getContext('2d').drawImage(o, 0, 0); $('cwait').hidden = true;
+  }
+  tick = vid.requestVideoFrameCallback ? vid.requestVideoFrameCallback(live) : requestAnimationFrame(live);
+}
+function halt() { seq++; C.on = false; vid.cancelVideoFrameCallback?.(tick); cancelAnimationFrame(tick); C.stream?.getTracks().forEach(t => t.stop()); C.stream = null; vid.srcObject = null; }
+const CAMFAIL = { NotAllowedError: 'ยังไม่ได้อนุญาตให้ใช้กล้อง ไปที่ ตั้งค่า > แอป > Safari > กล้อง เลือก “ถาม” หรือ “อนุญาต” แล้วเปิดใหม่', NotFoundError: 'ไม่พบกล้องในเครื่องนี้', NotReadableError: 'แอปอื่นใช้กล้องอยู่ ปิดแอปนั้นแล้วลองใหม่' };
+async function start() {
+  halt(); const me = seq; $('cwait').hidden = false; $('cwait').textContent = 'กำลังเปิดกล้อง…'; $('czoomw').hidden = true;
+  try {
+    lens ||= new Film.Renderer(); if (!navigator.mediaDevices?.getUserMedia) throw { name: 'NotFoundError' };
+    const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: C.front ? 'user' : 'environment' }, width: { ideal: 4032 }, height: { ideal: 3024 } } });
+    if (me !== seq || $('cam').hidden) { st.getTracks().forEach(t => t.stop()); return; }
+    C.stream = st; vid.srcObject = st; await vid.play(); if (me !== seq) return; $('cview').classList.toggle('flip', C.front); C.on = true; live();
+    const t = st.getVideoTracks()[0], z = t.getCapabilities?.().zoom; t.onended = () => { if (me === seq) { halt(); $('cwait').hidden = false; $('cwait').textContent = 'กล้องหยุดทำงาน กดสลับกล้องเพื่อเปิดใหม่'; } };
+    if (z && z.max > z.min) { const i = $('czoom'); i.min = z.min; i.max = Math.min(z.max, 10); i.step = .1; i.value = t.getSettings().zoom || 1; i.oninput = () => t.applyConstraints({ advanced: [{ zoom: +i.value }] }).catch(() => {}); $('czoomw').hidden = false; }
+  } catch (e) { if (me === seq) $('cwait').textContent = CAMFAIL[e?.name] || 'เปิดกล้องไม่สำเร็จ ลองปิดแล้วเปิดใหม่'; }
+}
+function camLabel() {
+  const r = byId(S.sel) || STOCK[0]; $('cratio').textContent = C.ratio; $('cevo').textContent = sg(+(+C.ev).toFixed(1)); $('cev').value = C.ev;
+  for (const b of $('cstrip').children) { const on = b.dataset.id === r.id; b.setAttribute('aria-pressed', on); if (on) $('cstrip').scrollTo({ left: b.offsetLeft - ($('cstrip').clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
+}
+function choose(id) { S.sel = id; keep(); camLabel(); }
+function openCam() {
+  if (draft) return toast('บันทึกหรือปิดสูตรที่แก้อยู่ก่อน');
+  $('cstrip').replaceChildren(...[...mine, ...STOCK].map(r => { const b = btn(r.name || 'ไม่มีชื่อ', () => choose(r.id)); b.dataset.id = r.id; b.style.setProperty('--c', Film.SIMS[r.sim].col); return b; }));
+  $('cam').hidden = false; camLabel(); rollInfo(); start();
+}
+function closeCam() { halt(); $('cam').hidden = true; library(); draw(); }
+async function shoot() {
+  if (!C.on || !vid.videoWidth || C.busy > 2) return; C.busy++;
+  const r = { ...(byId(S.sel) || STOCK[0]) }, lt = camLut(r), raw = grab(el('canvas'), Math.min(lens.max, 4096)), c = el('canvas'), id = Date.now();
+  $('cview').classList.remove('snap'); void $('cview').offsetWidth; $('cview').classList.add('snap');
+  try {
+    lens.source(raw); compose(c, lens.draw(r, lt), r, {}); const shot = { id, name: r.name, sel: r.id, ev: C.ev, saved: false, out: await toBlob(c), raw: await toBlob(raw) };
+    if (await idb('readwrite', s => s.put(shot, 'roll:' + id)) === undefined) toast('เก็บรูปลงเครื่องไม่ได้ พื้นที่อาจเต็ม'); else navigator.storage?.persist?.().catch(() => {});
+  } catch { toast('ถ่ายไม่สำเร็จ ลองอีกครั้ง'); } finally { raw.width = c.width = 0; C.busy--; rollInfo(); }
+}
+const rollAll = async () => ((await idb('readonly', s => s.getAll(IDBKeyRange.bound('roll:', 'roll:~')))) || []).sort((a, b) => b.id - a.id);
+let rollUrls = [], thumbUrl = '';
+async function rollInfo() {
+  const l = await rollAll(), n = l.filter(x => !x.saved).length, b = $('croll'); URL.revokeObjectURL(thumbUrl); thumbUrl = l[0] ? URL.createObjectURL(l[0].out) : '';
+  b.style.backgroundImage = thumbUrl ? `url(${thumbUrl})` : ''; b.firstElementChild.textContent = n || ''; b.setAttribute('aria-label', `รูปที่ถ่าย ${l.length} รูป ยังไม่บันทึก ${n}`);
+}
+async function openRoll() {
+  halt(); const l = await rollAll(), left = l.filter(x => !x.saved); rollUrls.forEach(u => URL.revokeObjectURL(u)); rollUrls = [];
+  $('rollt').textContent = l.length ? `รูปที่ถ่าย ${l.length} รูป` : 'ยังไม่มีรูป กดปุ่มชัตเตอร์เพื่อถ่าย';
+  $('rsave').hidden = !l.length; $('rsave').textContent = left.length ? `บันทึก ${left.length} รูป` : 'บันทึกทั้งหมดอีกครั้ง'; $('rclear').hidden = !l.some(x => x.saved);
+  $('rsave').onclick = async () => { const q = left.length ? left : l; if (await send(...q.map(x => jpeg(x.out, x.name, x.id.toString(36))))) { for (const x of q) await idb('readwrite', s => s.put({ ...x, saved: true }, 'roll:' + x.id)); await openRoll(); } };
+  $('rclear').onclick = async () => { for (const x of l) if (x.saved) await idb('readwrite', s => s.delete('roll:' + x.id)); openRoll(); };
+  $('rgrid').replaceChildren(...l.map(x => { const u = URL.createObjectURL(x.out); rollUrls.push(u);
+    return el('figure', {}, el('img', { src: u, alt: 'รูปที่ถ่ายด้วย ' + x.name }), el('figcaption', { textContent: x.name + (x.saved ? ' · บันทึกแล้ว' : '') }), el('div', { className: 'row' },
+      btn('แต่งต่อ', async () => { $('roll').hidden = true; if (byId(x.sel)) S.sel = x.sel; Object.assign(S, { strength: 100, ev: x.ev || 0, warm: 0, tint: 0 }); keep(); tune(); await setPhoto(x.raw, true); closeCam(); }),
+      btn('ลบ', async () => { await idb('readwrite', s => s.delete('roll:' + x.id)); await openRoll(); toast('ลบรูปแล้ว', 'เลิกทำ', async () => { await idb('readwrite', s => s.put(x, 'roll:' + x.id)); openRoll(); }); }))); }));
+  $('roll').hidden = false;
+}
+$('camb').onclick = openCam; $('cclose').onclick = closeCam; $('cshot').onclick = shoot; $('croll').onclick = openRoll;
+$('rback').onclick = () => { $('roll').hidden = true; rollInfo(); start(); };
+$('cflip').onclick = () => { C.front = !C.front; keepCam(); start(); };
+$('cratio').onclick = () => { const k = Object.keys(RATIO); C.ratio = k[(k.indexOf(C.ratio) + 1) % k.length]; keepCam(); camLabel(); };
+$('cev').oninput = () => { C.ev = +$('cev').value; $('cevo').textContent = sg(+C.ev.toFixed(1)); keepCam(); };
+$('cnative').onclick = () => $('fNative').click();
+$('fNative').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) { setPhoto(f, true); closeCam(); } };
+{ let x0 = null; const v = $('cbox'); v.onpointerdown = e => { x0 = e.clientX; }; v.onpointerup = e => { const d = x0 === null ? 0 : e.clientX - x0; x0 = null; if (Math.abs(d) < 45) return; const l = [...$('cstrip').children].map(b => b.dataset.id), i = l.indexOf(S.sel); choose(l[(i + (d < 0 ? 1 : -1) + l.length) % l.length]); }; }
+document.addEventListener('visibilitychange', () => { if ($('cam').hidden || !$('roll').hidden) return; if (document.hidden) halt(); else start(); });
+addEventListener('keydown', e => { if ($('cam').hidden || !$('roll').hidden) return; if (e.key === 'Escape') closeCam(); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); shoot(); } });
 
 // ---------- events ----------
 $('open').onclick = () => $('fPhoto').click(); $('import').onclick = () => $('fShot').click(); $('blank').onclick = () => openEdit({ ...Film.BASE });
