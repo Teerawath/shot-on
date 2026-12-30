@@ -346,14 +346,14 @@ async function save() {
 // Live view: video frame -> small canvas -> the same shader as the editor. A shot is the full video frame.
 const RATIO = { '4:3': 4 / 3, '3:2': 3 / 2, '1:1': 1, '16:9': 16 / 9 };
 const C = { on: false, front: false, ratio: '4:3', ev: 0, ...store.get('film-cam', {}), stream: null, busy: 0 };
-C.on = false; C.stream = null; C.busy = 0;
+Object.assign(C, { on: false, stream: null, busy: 0, zoom: 1, dz: 1, range: null, best: '' });
 const vid = el('video', { muted: true, playsInline: true, autoplay: true }); for (const a of ['playsinline', 'muted', 'autoplay']) vid.setAttribute(a, '');
 $('cbox').prepend(vid); // iOS only plays a stream that is on the page
 let lens = null, seq = 0, tick = 0, lastT = -1;
 const keepCam = () => store.set('film-cam', { front: C.front, ratio: C.ratio, ev: C.ev });
 function crop() { // centre crop of the current frame, following the way the phone is held
   const w = vid.videoWidth, h = vid.videoHeight, q = RATIO[C.ratio], a = w >= h ? q : 1 / q;
-  const cw = Math.min(w, h * a), ch = Math.min(h, w / a); return [(w - cw) / 2, (h - ch) / 2, cw, ch];
+  const cw = Math.min(w, h * a) / C.dz, ch = Math.min(h, w / a) / C.dz; return [(w - cw) / 2, (h - ch) / 2, cw, ch];
 }
 function grab(cv, edge) {
   const [x, y, w, h] = crop(), k = Math.min(1, edge / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
@@ -372,21 +372,59 @@ function live() {
 function halt() { seq++; C.on = false; lastT = -1; clearTimeout(C.wait); cancelAnimationFrame(tick); C.stream?.getTracks().forEach(t => t.stop()); C.stream = null; vid.srcObject = null; }
 const camSay = (t, fail) => { $('cwait').hidden = false; $('cwait').firstElementChild.textContent = t; $('cfail').hidden = !fail; };
 const CAMFAIL = { NoApi: 'เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้ ถ้าเปิดลิงก์จากในแอปอื่น ให้เปิดใน Safari แทน', NotAllowedError: 'ยังไม่ได้อนุญาตให้ใช้กล้อง ไปที่ ตั้งค่า > แอป > Safari > กล้อง เลือก “ถาม” หรือ “อนุญาต” แล้วเปิดใหม่', NotFoundError: 'ไม่พบกล้องในเครื่องนี้', NotReadableError: 'แอปอื่นใช้กล้องอยู่ ปิดแอปนั้นแล้วลองใหม่' };
+// ---------- lenses ----------
+// An iPhone lists each lens, plus one combined back camera that covers all of them and switches lens as it zooms.
+// The combined one is recognised by a zoom range that starts below 1. Its zoom numbers match the Camera app.
+const FULL = { width: { ideal: 4032 }, height: { ideal: 3024 } };
+async function widest(st, ask) {
+  const has = st.getVideoTracks()[0], now = has.getSettings?.().deviceId, own = has.getCapabilities?.().zoom; C.best = now || 'default';
+  if (own?.min < 1) return st;
+  const all = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'videoinput'), zoomOf = d => { try { return d.getCapabilities?.() || {}; } catch { return {}; } };
+  const pickd = all.map(d => ({ d, c: zoomOf(d) })).filter(x => x.d.deviceId !== now && !(x.c.facingMode || []).includes('user') && x.c.zoom?.min < 1).sort((a, b) => b.c.zoom.max - a.c.zoom.max)[0]
+    || all.filter(d => /triple|dual wide|สามตัว|สามเลนส์/i.test(d.label)).map(d => ({ d }))[0];
+  if (!pickd) return st;
+  st.getTracks().forEach(t => t.stop()); // a phone opens one camera at a time
+  try { const n = await ask({ deviceId: { exact: pickd.d.deviceId }, ...FULL }); C.best = pickd.d.deviceId; return n; }
+  catch { return ask({ facingMode: { ideal: 'environment' }, ...FULL }); }
+}
+const STOPS = [.5, 1, 1.5, 2, 3, 5], MAXZ = 10;
+const zmin = () => C.range ? Math.min(1, C.range[0]) : 1, zmax = () => Math.max(MAXZ, 1);
+let zWant = null, zBusy = false;
+function setZoom(z) {
+  C.zoom = Math.max(zmin(), Math.min(zmax(), z)); const hw = C.range ? Math.max(C.range[0], Math.min(C.range[1], C.zoom)) : 1; C.dz = Math.max(1, C.zoom / hw); lensMarks();
+  if (C.range) { zWant = hw; pushZoom(); }
+}
+async function pushZoom() { // one request at a time, always the newest
+  if (zBusy) return; zBusy = true;
+  while (zWant !== null) { const v = zWant, t = C.stream?.getVideoTracks()[0]; zWant = null; if (t) await t.applyConstraints({ advanced: [{ zoom: v }] }).catch(() => {}); }
+  zBusy = false;
+}
+const zt = z => String(+z.toFixed(1)).replace(/^0/, '');
+function lenses() {
+  $('clens').replaceChildren(...(C.front ? [1, 2] : STOPS).filter(z => z >= zmin() - .01).map(z => { const b = btn('', () => setZoom(z)); b.dataset.z = z; b.setAttribute('aria-label', `ซูม ${z} เท่า`); return b; }));
+}
+function lensMarks() { // the nearest lens at or below the zoom shows the live number, as on the iPhone
+  const l = [...$('clens').children], on = l.filter(b => +b.dataset.z <= C.zoom + .001).at(-1) || l[0];
+  for (const b of l) { const a = b === on; b.setAttribute('aria-pressed', a); b.textContent = a ? zt(C.zoom) + '×' : zt(+b.dataset.z); }
+  $('cmm').textContent = C.front ? '' : `≈ ${Math.round(C.zoom * 24)} mm`;
+}
 async function start() {
-  halt(); const me = seq; camSay('กำลังเปิดกล้อง…'); $('czoomw').hidden = true;
+  halt(); const me = seq; camSay('กำลังเปิดกล้อง…');
   try {
     lens ||= new Film.Renderer(); if (!navigator.mediaDevices?.getUserMedia) throw { name: 'NoApi' };
     const ask = video => navigator.mediaDevices.getUserMedia({ audio: false, video }), side = { ideal: C.front ? 'user' : 'environment' };
-    const st = await ask({ facingMode: side, width: { ideal: 4032 }, height: { ideal: 3024 } }).catch(e => { if (e?.name === 'NotAllowedError' || e?.name === 'NotFoundError') throw e; return ask({ facingMode: side }); });
+    let st = await ask({ ...(C.best && !C.front ? { deviceId: { ideal: C.best } } : { facingMode: side }), ...FULL }).catch(e => { if (e?.name === 'NotAllowedError' || e?.name === 'NotFoundError') throw e; return ask({ facingMode: side }); });
+    if (!C.front && !C.best && me === seq) st = await widest(st, ask);
     if (me !== seq || $('cam').hidden) { st.getTracks().forEach(t => t.stop()); return; }
     C.stream = st; vid.srcObject = st; vid.play().catch(() => {}); $('cview').classList.toggle('flip', C.front); C.on = true; live();
     C.wait = setTimeout(() => { if (me === seq && lastT < 0) camSay('กล้องยังไม่ส่งภาพ แตะ “ลองใหม่” อีกครั้ง', true); }, 7000);
-    const t = st.getVideoTracks()[0], z = t.getCapabilities?.().zoom; t.onended = () => { if (me === seq) { halt(); camSay('กล้องหยุดทำงาน', true); } };
-    if (z && z.max > z.min) { const i = $('czoom'); i.min = z.min; i.max = Math.min(z.max, 10); i.step = .1; i.value = t.getSettings().zoom || 1; i.oninput = () => t.applyConstraints({ advanced: [{ zoom: +i.value }] }).catch(() => {}); $('czoomw').hidden = false; }
+    const t = st.getVideoTracks()[0]; t.onended = () => { if (me === seq) { halt(); camSay('กล้องหยุดทำงาน', true); } };
+    const cap = t.getCapabilities?.() || {}; C.range = cap.zoom && cap.zoom.max > cap.zoom.min ? [cap.zoom.min, cap.zoom.max] : null; $('ctorch').hidden = !cap.torch; $('ctorch').setAttribute('aria-pressed', false);
+    lenses(); setZoom(1);
   } catch (e) { if (me === seq) camSay(CAMFAIL[e?.name] || `เปิดกล้องไม่สำเร็จ (${e?.name || 'Error'}: ${String(e?.message || '').slice(0, 80)})`, true); }
 }
 function camLabel() {
-  const r = byId(S.sel) || STOCK[0]; $('cratio').textContent = C.ratio; $('cevo').textContent = sg(+(+C.ev).toFixed(1)); $('cev').value = C.ev;
+  const r = byId(S.sel) || STOCK[0]; $('cratio').textContent = C.ratio; $('cevo').textContent = sg(+(+C.ev).toFixed(1)); $('cevb').textContent = 'EV ' + $('cevo').textContent; $('cev').value = C.ev;
   for (const b of $('cstrip').children) { const on = b.dataset.id === r.id; b.setAttribute('aria-pressed', on); if (on) $('cstrip').scrollTo({ left: b.offsetLeft - ($('cstrip').clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
 }
 function choose(id) { S.sel = id; keep(); camLabel(); }
@@ -428,11 +466,22 @@ $('camb').onclick = openCam; $('cclose').onclick = closeCam; $('cshot').onclick 
 $('rback').onclick = () => { $('roll').hidden = true; rollInfo(); start(); };
 $('cflip').onclick = () => { C.front = !C.front; keepCam(); start(); };
 $('cratio').onclick = () => { const k = Object.keys(RATIO); C.ratio = k[(k.indexOf(C.ratio) + 1) % k.length]; keepCam(); camLabel(); };
-$('cev').oninput = () => { C.ev = +$('cev').value; $('cevo').textContent = sg(+C.ev.toFixed(1)); keepCam(); };
+$('cev').oninput = () => { C.ev = +$('cev').value; $('cevo').textContent = sg(+C.ev.toFixed(1)); $('cevb').textContent = 'EV ' + $('cevo').textContent; keepCam(); };
+$('cevb').onclick = () => { const o = $('cevw'); o.hidden = !o.hidden; $('cevb').setAttribute('aria-expanded', !o.hidden); };
+$('ctorch').onclick = () => { const b = $('ctorch'), v = b.getAttribute('aria-pressed') !== 'true'; C.stream?.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: v }] }).then(() => b.setAttribute('aria-pressed', v)).catch(() => { b.hidden = true; }); };
 $('cnative').onclick = () => $('fNative').click();
 $('fNative').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) addPhotos([{ blob: f, set: { sel: S.sel, strength: 100, ev: C.ev, warm: 0, tint: 0 } }]).then(closeCam); };
 $('cretry').onclick = start; $('cnat2').onclick = () => $('fNative').click();
-{ let x0 = null; const v = $('cbox'); v.onpointerdown = e => { x0 = e.clientX; }; v.onpointerup = e => { const d = x0 === null ? 0 : e.clientX - x0; x0 = null; if (Math.abs(d) < 45) return; const l = [...$('cstrip').children].map(b => b.dataset.id), i = l.indexOf(S.sel); choose(l[(i + (d < 0 ? 1 : -1) + l.length) % l.length]); }; }
+{ // one finger sideways changes the recipe, two fingers zoom
+  const v = $('cbox'), pt = new Map(); let x0 = null, gap = 0, z0 = 1;
+  const span = () => { const [a, b] = [...pt.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  v.addEventListener('pointerdown', e => { if (e.target.closest('button,input')) return; pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 1) x0 = e.clientX; else if (pt.size === 2) { x0 = null; gap = span(); z0 = C.zoom; } });
+  v.addEventListener('pointermove', e => { if (!pt.has(e.pointerId)) return; pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 2 && gap && C.on) setZoom(z0 * span() / gap); });
+  const up = e => { if (!pt.delete(e.pointerId)) return; gap = 0; const d = x0 === null || e.type !== 'pointerup' ? 0 : e.clientX - x0; x0 = null; if (Math.abs(d) < 45) return;
+    const l = [...$('cstrip').children].map(b => b.dataset.id), i = l.indexOf(S.sel); choose(l[(i + (d < 0 ? 1 : -1) + l.length) % l.length]); };
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) v.addEventListener(t, up);
+  v.addEventListener('wheel', e => { e.preventDefault(); if (C.on) setZoom(C.zoom * Math.exp(-e.deltaY / 400)); }, { passive: false });
+}
 document.addEventListener('visibilitychange', () => { if ($('cam').hidden || !$('roll').hidden) return; if (document.hidden) halt(); else start(); });
 addEventListener('keydown', e => { if ($('cam').hidden || !$('roll').hidden) return; if (e.key === 'Escape') closeCam(); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); shoot(); } });
 
