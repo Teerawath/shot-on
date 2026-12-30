@@ -18,10 +18,12 @@ let mine = load().map(clean), draft = null, queue = [], photoExif = {}, showSrc 
 // Open photos. Each keeps its own film and sliders; with S.all on, every change goes to all of them.
 let P = [], cur = 0, pid = 0;
 const targets = () => S.all ? P : P[cur] ? [P[cur]] : [];
-function wear(id) { S.sel = id; for (const p of targets()) p.sel = id; keep(); }
-const setOf = p => ({ sel: p.sel, strength: p.strength, ev: p.ev, warm: p.warm, tint: p.tint });
+function wear(id) { S.sel = id; S.mod = null; for (const p of targets()) { p.sel = id; p.mod = null; } keep(); }
+// mod: recipe values changed at the moment of shooting, on top of the stored recipe
+const setOf = p => ({ sel: p.sel, mod: p.mod || null, strength: p.strength, ev: p.ev, warm: p.warm, tint: p.tint });
 const byId = id => mine.find(r => r.id === id) || STOCK.find(r => r.id === id);
-const current = () => draft || byId(S.sel) || STOCK[0];
+const withMod = (id, m) => { const b = byId(id) || STOCK[0]; return m ? { ...b, ...m } : b; };
+const current = () => draft || withMod(S.sel, S.mod);
 const keep = () => store.set('film-ui', { sel: S.sel, tab: S.tab, frame: S.frame, dark: S.dark, cam: S.cam, all: S.all });
 function clean(o) { return { ...Film.norm(o), id: String(o.id), at: +o.at || 0, shot: typeof o.shot === 'string' ? o.shot : '' }; }
 
@@ -86,7 +88,7 @@ function addPhotos(items) {
         const sm = fit(await decode(it.blob), 220), exif = await it.blob.slice(0, 262144).arrayBuffer().then(readExif).catch(() => ({}));
         if (!it.sample) P = P.filter(p => !p.sample);
         const key = it.sample ? '' : it.key || 'ph:' + Date.now() + '-' + pid; if (key && !it.key) await putIdb(key, await pack(it.blob)).catch(() => {});
-        P.push({ id: ++pid, key, blob: it.blob, name: it.name || it.blob.name || 'photo', sm, exif, sample: !!it.sample, sel: S.sel, strength: S.strength, ev: S.all ? S.ev : 0, warm: S.all ? S.warm : 0, tint: S.all ? S.tint : 0, ...it.set });
+        P.push({ id: ++pid, key, blob: it.blob, name: it.name || it.blob.name || 'photo', sm, exif, sample: !!it.sample, sel: S.sel, mod: S.mod || null, strength: S.strength, ev: S.all ? S.ev : 0, warm: S.all ? S.warm : 0, tint: S.all ? S.tint : 0, ...it.set });
         if (first < 0) first = P.length - 1;
       } catch { bad++; }
     }
@@ -106,7 +108,7 @@ function dropPhoto(i) {
   const [p] = P.splice(i, 1), at = i; remember(); if (P.length) { if (i <= cur) show(i < cur ? cur - 1 : cur); } strip();
   toast('เอารูปออกแล้ว', 'เลิกทำ', () => { P.splice(at, 0, p); remember(); show(at); strip(); });
 }
-const lookOf = p => draft && (S.all || p === P[cur]) ? draft : byId(p.sel) || STOCK[0];
+const lookOf = p => draft && (S.all || p === P[cur]) ? draft : withMod(p.sel, p.mod);
 function strip() {
   $('strip').hidden = $('allw').hidden = P.length < 2; $('save').textContent = P.length > 1 ? `บันทึก ${P.length} รูป` : 'บันทึกรูป';
   $('strip').replaceChildren(...P.map((p, i) => {
@@ -210,18 +212,18 @@ function library() {
 }
 const btn = (textContent, onclick, className = '') => el('button', { type: 'button', textContent, onclick, className });
 function info() {
-  const r = byId(S.sel), box = $('info'); if (!r) { box.replaceChildren(); return; }
+  const box = $('info'); if (!byId(S.sel)) { box.replaceChildren(); return; } const r = withMod(S.sel, S.mod);
   const own = !r.id.startsWith('stock:'), d = el('dl', {}, ...rows(r).map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
-  box.replaceChildren(el('h3', { textContent: r.name || 'ไม่มีชื่อ' }), d); if (r.notes) box.append(el('p', { textContent: r.notes }));
+  box.replaceChildren(el('h3', { textContent: r.name || 'ไม่มีชื่อ' }), d); if (S.mod) box.append(el('p', { textContent: 'รูปนี้ปรับค่าไว้ตอนถ่าย ไม่ได้เปลี่ยนสูตรในคลัง แตะการ์ดสูตรเพื่อกลับไปใช้ค่าเดิม' })); if (r.notes) box.append(el('p', { textContent: r.notes }));
   if (own && r.shot) { const e = el('details', {}, el('summary', { textContent: 'ดูรูปแคปต้นฉบับ' })); e.ontoggle = async () => { if (!e.open || e.dataset.on) return; e.dataset.on = 1; const b = unpack(await idb('readonly', s => s.get('shot:' + r.shot))); e.append(b ? el('img', { className: 'shot', alt: 'รูปแคปของสูตร ' + r.name, src: URL.createObjectURL(b) }) : el('p', { textContent: 'ไม่พบรูปแคปในเครื่องนี้' })); }; box.append(e); }
-  box.append(own ? el('div', { className: 'row' }, btn('แก้ไข', () => openEdit({ ...r })), btn('ทำสำเนา', () => openEdit({ ...r, id: '', shot: '', name: r.name + ' 2' })), btn('ลบ', () => del(r)))
+  box.append(own ? el('div', { className: 'row' }, btn('แก้ไข', () => openEdit({ ...r })), btn('ทำสำเนา', () => openEdit({ ...r, id: '', shot: '', name: r.name + ' 2' })), btn('ลบ', () => del(byId(r.id))))
     : el('div', { className: 'row' }, btn('สร้างสูตรจากฟิล์มนี้', () => openEdit({ ...r, id: '', name: '' }))));
 }
-function put(r) { mine = mine.filter(x => x.id !== r.id).concat(r); keepAll(); }
+function put(r) { mine = mine.some(x => x.id === r.id) ? mine.map(x => x.id === r.id ? r : x) : mine.concat(r); keepAll(); }
 function keepAll() { note(store.set('film-recipes', mine) ? '' : 'เก็บสูตรลงเครื่องไม่ได้ พื้นที่อาจเต็มหรือเปิดแบบส่วนตัวอยู่ กด “สำรองสูตร” ไว้ก่อน'); }
 function del(r) {
-  mine = mine.filter(x => x.id !== r.id); keepAll(); const used = P.filter(p => p.sel === r.id); for (const p of used) p.sel = 'stock:' + r.sim; S.sel = 'stock:' + r.sim; keep(); library(); draw();
-  toast('ลบ “' + r.name + '” แล้ว', 'เลิกทำ', () => { put(r); for (const p of used) p.sel = r.id; S.sel = r.id; keep(); library(); draw(); },
+  mine = mine.filter(x => x.id !== r.id); keepAll(); const used = P.filter(p => p.sel === r.id).map(p => [p, p.mod]), m0 = S.mod; for (const [p] of used) { p.sel = 'stock:' + r.sim; p.mod = null; } S.sel = 'stock:' + r.sim; S.mod = null; keep(); library(); draw();
+  toast('ลบ “' + r.name + '” แล้ว', 'เลิกทำ', () => { put(r); for (const [p, m] of used) { p.sel = r.id; p.mod = m; } S.sel = r.id; S.mod = m0; keep(); library(); draw(); },
     () => { if (r.shot && !mine.some(x => x.shot === r.shot)) idb('readwrite', s => s.delete('shot:' + r.shot)); });
 }
 function note(s) { $('note').hidden = !s; $('note').textContent = s || ''; }
@@ -299,7 +301,7 @@ function openEdit(r, m = null) {
   f.onsubmit = async e => {
     e.preventDefault(); if (!draft) return; const t = !repL.hidden && rep.checked && twin();
     const r = { ...clean({ ...draft, id: draft.id || t?.id || 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: draft.id ? draft.at : Date.now(), shot: draft.shot || t?.shot || '' }) };
-    r.name = r.name.trim() || r.sim; const shot = m?.shot; put(r); wear(r.id); drop(); next(); library(); toast('บันทึก “' + r.name + '” แล้ว');
+    r.name = r.name.trim() || r.sim; const shot = m?.shot; delete C.mods[r.id]; keepCam(); put(r); wear(r.id); drop(); next(); library(); toast('บันทึก “' + r.name + '” แล้ว');
     if (shot) { const packed = await pack(shot); await idb('readwrite', s => s.put(packed, 'shot:' + r.id)); const now = mine.find(x => x.id === r.id); if (now) { put({ ...now, shot: r.id }); info(); } }
     navigator.storage?.persist?.().catch(() => {});
   };
@@ -345,12 +347,12 @@ async function save() {
 // ---------- camera ----------
 // Live view: video frame -> small canvas -> the same shader as the editor. A shot is the full video frame.
 const RATIO = { '4:3': 4 / 3, '3:2': 3 / 2, '1:1': 1, '16:9': 16 / 9 };
-const C = { on: false, front: false, ratio: '4:3', ev: 0, ...store.get('film-cam', {}), stream: null, busy: 0 };
+const C = { on: false, front: false, ratio: '4:3', ev: 0, mods: {}, ...store.get('film-cam', {}), stream: null, busy: 0 };
 Object.assign(C, { on: false, stream: null, busy: 0, zoom: 1, dz: 1, range: null, best: '' });
 const vid = el('video', { muted: true, playsInline: true, autoplay: true }); for (const a of ['playsinline', 'muted', 'autoplay']) vid.setAttribute(a, '');
 $('cbox').prepend(vid); // iOS only plays a stream that is on the page
 let lens = null, seq = 0, tick = 0, lastT = -1;
-const keepCam = () => store.set('film-cam', { front: C.front, ratio: C.ratio, ev: C.ev });
+const keepCam = () => store.set('film-cam', { front: C.front, ratio: C.ratio, ev: C.ev, mods: C.mods });
 function crop() { // centre crop of the current frame, following the way the phone is held
   const w = vid.videoWidth, h = vid.videoHeight, q = RATIO[C.ratio], a = w >= h ? q : 1 / q;
   const cw = Math.min(w, h * a) / C.dz, ch = Math.min(h, w / a) / C.dz; return [(w - cw) / 2, (h - ch) / 2, cw, ch];
@@ -364,7 +366,7 @@ function live() {
   if (!C.on) return;
   if (vid.readyState >= 2 && vid.videoWidth && vid.currentTime !== lastT) {
     lastT = vid.currentTime;
-    lens.source(grab(liveCv, 1080)); const r = byId(S.sel) || STOCK[0], o = lens.draw(r, camLut(r)), v = $('cview');
+    lens.source(grab(liveCv, 1080)); const r = camLook(), o = lens.draw(r, camLut(r)), v = $('cview');
     if (v.width !== o.width || v.height !== o.height) { v.width = o.width; v.height = o.height; } v.getContext('2d').drawImage(o, 0, 0); $('cwait').hidden = true;
   }
   tick = requestAnimationFrame(live);
@@ -426,21 +428,61 @@ async function start() {
 }
 function camLabel() {
   const r = byId(S.sel) || STOCK[0]; $('cratio').textContent = C.ratio; $('cevo').textContent = sg(+(+C.ev).toFixed(1)); $('cevb').textContent = 'EV ' + $('cevo').textContent; $('cev').value = C.ev;
-  for (const b of $('cstrip').children) { const on = b.dataset.id === r.id; b.setAttribute('aria-pressed', on); if (on) $('cstrip').scrollTo({ left: b.offsetLeft - ($('cstrip').clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
+  for (const b of $('cstrip').children) { const on = b.dataset.id === r.id; b.setAttribute('aria-pressed', on); b.classList.toggle('mod', !!C.mods[b.dataset.id]); if (on) $('cstrip').scrollTo({ left: b.offsetLeft - ($('cstrip').clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
 }
-function choose(id) { S.sel = id; keep(); camLabel(); }
+function choose(id) { S.sel = id; keep(); camLabel(); adjPaint(); }
+function camStrip() { $('cstrip').replaceChildren(...[...mine, ...STOCK].map(r => { const b = btn(r.name || 'ไม่มีชื่อ', () => choose(r.id)); b.dataset.id = r.id; return b; })); }
+// ---------- recipe values while shooting ----------
+// Changes sit in C.mods, one set per recipe, and stay until reset or saved. The stored recipe is not touched.
+const camLook = () => withMod(S.sel, C.mods[S.sel]);
+const ADJ = { sim: 'Film', highlight: 'Highlight', shadow: 'Shadow', color: 'Color', monoWC: 'Mono WC', monoMG: 'Mono MG', wb: 'WB', kelvin: 'Kelvin', wbR: 'WB Red', wbB: 'WB Blue', dr: 'DR', drp: 'DR priority', clarity: 'Clarity', grain: 'Grain', grainSize: 'Grain size', cce: 'Color Chrome', ccb: 'FX Blue', sharpness: 'Sharpness', nr: 'Noise red.' };
+const adjHas = (k, r) => k === 'sim' ? !r.id.startsWith('stock:') : k === 'kelvin' ? r.wb === 'Kelvin' : k === 'color' ? !Film.isMono(r) : k === 'monoWC' || k === 'monoMG' ? Film.isMono(r) : k === 'grainSize' ? r.grain !== 'Off' : true;
+const adjShow = (k, v) => k === 'kelvin' ? v + 'K' : Film.NUM[k] ? sg(v) : v;
+let adjKey = 'highlight';
+function adjSet(k, v) {
+  const id = camLook().id, b = byId(id), m = { ...C.mods[id] }; if (v === b[k]) delete m[k]; else m[k] = v;
+  if (Object.keys(m).length) C.mods[id] = m; else delete C.mods[id];
+  keepCam(); adjMarks(); for (const c of $('cstrip').children) c.classList.toggle('mod', !!C.mods[c.dataset.id]);
+}
+function adjust(on) { $('cadj').hidden = !on; $('cpick').hidden = on; if (on) { $('aname').hidden = true; $('amain').hidden = false; adjPaint(true); } else { camLabel(); adjMarks(); } }
+function adjMarks() {
+  const r = camLook(), m = C.mods[r.id]; $('atitle').textContent = r.name || 'ไม่มีชื่อ'; $('areset').disabled = $('asave').disabled = !m; $('cadjb').classList.toggle('on', !!m);
+  for (const b of $('akeys').children) { const k = b.dataset.k; b.hidden = !adjHas(k, r); b.setAttribute('aria-pressed', k === adjKey); b.classList.toggle('mod', !!m && k in m); b.lastChild.textContent = adjShow(k, r[k]); }
+}
+function adjPaint(jump) {
+  if ($('cadj').hidden) return adjMarks(); const r = camLook(); if (!adjHas(adjKey, r)) adjKey = 'highlight';
+  if (!$('akeys').children.length) $('akeys').append(...Object.keys(ADJ).map(k => { const b = btn('', () => { adjKey = k; adjPaint(true); }); b.dataset.k = k; b.append(el('span', { textContent: ADJ[k] }), el('b')); return b; }));
+  adjMarks(); const k = adjKey, n = Film.NUM[k], box = $('actl');
+  if (n) {
+    const i = el('input', { type: 'range', min: n[0], max: n[1], step: n[2] }); i.value = r[k]; i.setAttribute('aria-label', LABEL[k]); i.oninput = () => adjSet(k, +i.value);
+    const by = d => { i.value = +i.value + d * n[2]; adjSet(k, +i.value); }, less = btn('−', () => by(-1)), more = btn('+', () => by(1)); less.setAttribute('aria-label', 'ลด ' + LABEL[k]); more.setAttribute('aria-label', 'เพิ่ม ' + LABEL[k]);
+    box.replaceChildren(less, i, more);
+  } else box.replaceChildren(...Film.ENUM[k].map(v => { const b = btn(v, () => { adjSet(k, v); for (const x of box.children) x.setAttribute('aria-pressed', x === b); }); b.setAttribute('aria-pressed', v === r[k]); return b; }));
+  if (jump) for (const [w, b] of [[$('akeys'), $('akeys').querySelector('[aria-pressed=true]')], [box, box.querySelector('[aria-pressed=true]')]]) w.scrollLeft = b ? b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2 : 0;
+}
+function adjSave() { // name form: the same name replaces the recipe, a new name adds one
+  const r = camLook(), own = !r.id.startsWith('stock:'); $('amain').hidden = true; $('aname').hidden = false; $('aover').hidden = !own; let n = 2, base = r.name || r.sim; while (mine.some(x => x.name === base + ' ' + n)) n++; $('anew').value = base + ' ' + n;
+}
+function adjStore(over) {
+  const r = camLook(), m = C.mods[r.id], old = byId(r.id); if (!m) return;
+  const x = over ? clean(r) : clean({ ...r, id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), at: Date.now(), shot: '', name: $('anew').value.trim() || r.sim });
+  delete C.mods[r.id]; keepCam(); put(x); S.sel = x.id; keep(); camStrip(); adjust(false); navigator.storage?.persist?.().catch(() => {});
+  toast(over ? `อัปเดตสูตร “${x.name}” แล้ว` : `เพิ่มสูตร “${x.name}” แล้ว`, 'เลิกทำ', () => {
+    if (over) put(old); else { mine = mine.filter(y => y.id !== x.id); keepAll(); } C.mods[r.id] = m; keepCam(); S.sel = r.id; keep();
+    if ($('cam').hidden) { if (P[cur]) Object.assign(S, setOf(P[cur])); library(); draw(); } else { camStrip(); choose(r.id); }
+  });
+}
 function openCam() {
   if (draft) return toast('บันทึกหรือปิดสูตรที่แก้อยู่ก่อน');
-  $('cstrip').replaceChildren(...[...mine, ...STOCK].map(r => { const b = btn(r.name || 'ไม่มีชื่อ', () => choose(r.id)); b.dataset.id = r.id; b.style.setProperty('--c', Film.SIMS[r.sim].col); return b; }));
-  $('cam').hidden = false; camLabel(); rollInfo(); start();
+  camStrip(); $('cam').hidden = false; adjust(false); camLabel(); rollInfo(); start();
 }
-function closeCam() { halt(); $('cam').hidden = true; if (P[cur]) S.sel = P[cur].sel; keep(); library(); draw(); }
+function closeCam() { halt(); $('cam').hidden = true; if (P[cur]) Object.assign(S, setOf(P[cur])); keep(); library(); draw(); }
 async function shoot() {
   if (!C.on || !vid.videoWidth || C.busy > 2) return; C.busy++;
-  const r = { ...(byId(S.sel) || STOCK[0]) }, lt = camLut(r), raw = grab(el('canvas'), Math.min(lens.max, 4096)), c = el('canvas'), id = Date.now();
+  const r = { ...camLook() }, mod = C.mods[r.id] ? { ...C.mods[r.id] } : null, lt = camLut(r), raw = grab(el('canvas'), Math.min(lens.max, 4096)), c = el('canvas'), id = Date.now();
   $('cview').classList.remove('snap'); void $('cview').offsetWidth; $('cview').classList.add('snap');
   try {
-    lens.source(raw); compose(c, lens.draw(r, lt), r, {}); const shot = { id, name: r.name, sel: r.id, ev: C.ev, saved: false, out: await toBlob(c).then(pack), raw: await toBlob(raw).then(pack) };
+    lens.source(raw); compose(c, lens.draw(r, lt), r, {}); const shot = { id, name: r.name, sel: r.id, mod, ev: C.ev, saved: false, out: await toBlob(c).then(pack), raw: await toBlob(raw).then(pack) };
     if (await idb('readwrite', s => s.put(shot, 'roll:' + id)) === undefined) toast('เก็บรูปลงเครื่องไม่ได้ พื้นที่อาจเต็ม'); else navigator.storage?.persist?.().catch(() => {});
   } catch { toast('ถ่ายไม่สำเร็จ ลองอีกครั้ง'); } finally { raw.width = c.width = 0; C.busy--; rollInfo(); }
 }
@@ -459,7 +501,7 @@ async function openRoll() {
   $('rclear').onclick = async () => { for (const x of l) if (x.saved) await idb('readwrite', s => s.delete('roll:' + x.id)); openRoll(); };
   $('rgrid').replaceChildren(...l.map(x => { const u = URL.createObjectURL(x.out); rollUrls.push(u);
     return el('figure', {}, el('img', { src: u, alt: 'รูปที่ถ่ายด้วย ' + x.name }), el('figcaption', { textContent: x.name + (x.saved ? ' · บันทึกแล้ว' : '') }), el('div', { className: 'row' },
-      btn('แต่งต่อ', async () => { $('roll').hidden = true; await addPhotos([{ blob: x.raw, name: x.name, set: { sel: byId(x.sel) ? x.sel : S.sel, strength: 100, ev: x.ev || 0, warm: 0, tint: 0 } }]); closeCam(); }),
+      btn('แต่งต่อ', async () => { $('roll').hidden = true; await addPhotos([{ blob: x.raw, name: x.name, set: { sel: byId(x.sel) ? x.sel : S.sel, mod: x.mod || null, strength: 100, ev: x.ev || 0, warm: 0, tint: 0 } }]); closeCam(); }),
       btn('ลบ', async () => { await idb('readwrite', s => s.delete('roll:' + x.id)); await openRoll(); toast('ลบรูปแล้ว', 'เลิกทำ', async () => { await putShot(x); openRoll(); }); }))); }));
   $('roll').hidden = false;
 }
@@ -471,7 +513,10 @@ $('cev').oninput = () => { C.ev = +$('cev').value; $('cevo').textContent = sg(+C
 $('cevb').onclick = () => { const o = $('cevw'); o.hidden = !o.hidden; $('cevb').setAttribute('aria-expanded', !o.hidden); };
 $('ctorch').onclick = () => { const b = $('ctorch'), v = b.getAttribute('aria-pressed') !== 'true'; C.stream?.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: v }] }).then(() => b.setAttribute('aria-pressed', v)).catch(() => { b.hidden = true; }); };
 $('cnative').onclick = () => $('fNative').click();
-$('fNative').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) addPhotos([{ blob: f, set: { sel: S.sel, strength: 100, ev: C.ev, warm: 0, tint: 0 } }]).then(closeCam); };
+$('fNative').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) addPhotos([{ blob: f, set: { sel: S.sel, mod: C.mods[S.sel] ? { ...C.mods[S.sel] } : null, strength: 100, ev: C.ev, warm: 0, tint: 0 } }]).then(closeCam); };
+$('cadjb').onclick = () => adjust(true); $('adone').onclick = () => adjust(false); $('asave').onclick = adjSave; $('aover').onclick = () => adjStore(true);
+$('areset').onclick = () => { const id = camLook().id, m = C.mods[id]; if (!m) return; delete C.mods[id]; keepCam(); adjPaint(); toast('กลับเป็นค่าเดิมของสูตรแล้ว', 'เลิกทำ', () => { C.mods[id] = m; keepCam(); adjPaint(); }); };
+$('acancel').onclick = () => { $('aname').hidden = true; $('amain').hidden = false; }; $('aname').onsubmit = e => { e.preventDefault(); adjStore(false); };
 $('cretry').onclick = start; $('cnat2').onclick = () => $('fNative').click();
 { // one finger sideways changes the recipe, two fingers zoom
   const v = $('cbox'), pt = new Map(); let x0 = null, gap = 0, z0 = 1;
@@ -484,13 +529,13 @@ $('cretry').onclick = start; $('cnat2').onclick = () => $('fNative').click();
   v.addEventListener('wheel', e => { e.preventDefault(); if (C.on) setZoom(C.zoom * Math.exp(-e.deltaY / 400)); }, { passive: false });
 }
 document.addEventListener('visibilitychange', () => { if ($('cam').hidden || !$('roll').hidden) return; if (document.hidden) halt(); else start(); });
-addEventListener('keydown', e => { if ($('cam').hidden || !$('roll').hidden) return; if (e.key === 'Escape') closeCam(); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); shoot(); } });
+addEventListener('keydown', e => { if ($('cam').hidden || !$('roll').hidden) return; if (e.key === 'Escape') { if ($('cadj').hidden) closeCam(); else adjust(false); } else if (e.key === ' ' && !/^(BUTTON|INPUT)$/.test(e.target.tagName)) { e.preventDefault(); shoot(); } });
 
 // ---------- events ----------
 $('open').onclick = () => $('fPhoto').click(); $('import').onclick = () => $('fShot').click(); $('blank').onclick = () => openEdit({ ...Film.BASE });
 const openFiles = l => { l = [...l].filter(f => f.type.startsWith('image/') || /\.(hei[cf]|jpe?g|png|webp)$/i.test(f.name)); if (draft) return toast('บันทึกหรือปิดสูตรที่แก้อยู่ก่อน'); if (l.length) addPhotos(l.map(blob => ({ blob }))); };
 $('fPhoto').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
-$('all').checked = S.all; $('all').onchange = () => { S.all = $('all').checked; if (S.all && P[cur]) for (const p of P) p.sel = P[cur].sel; keep(); draw(); };
+$('all').checked = S.all; $('all').onchange = () => { S.all = $('all').checked; if (S.all && P[cur]) for (const p of P) { p.sel = P[cur].sel; p.mod = P[cur].mod; } keep(); draw(); };
 $('fShot').onchange = e => { importShots(e.target.files); e.target.value = ''; };
 $('stop').onclick = () => ctl?.abort(); $('q').oninput = library; $('save').onclick = save;
 for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.t);

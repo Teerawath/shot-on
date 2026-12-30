@@ -93,4 +93,15 @@ body:has(#edit:not([hidden])) #toast{bottom:calc(92px + env(safe-area-inset-bott
 #cshot{width:76px;height:76px;border-radius:50%;padding:0;background:#fff content-box;border:4px solid #fff;box-shadow:inset 0 0 0 3px #000;touch-action:manipulation;transition:transform .1s}#cshot:active{transform:scale(.92)}
 #croll{width:52px;height:52px;padding:0;position:relative;border-radius:10px;background:#ffffff24 center/cover;border:0}#croll b{position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;line-height:24px;border-radius:12px;background:#d3231c;font-size:13px;padding:0 6px}#croll b:empty{display:none}
 #cflip{justify-self:end;width:52px;height:52px;border-radius:50%;padding:0;background:#ffffff24;border:0;display:grid;place-items:center}
-@media(max-height:480px) and (orientation:landscape){#cam{display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 270px;padding-top:8px}#cbox{grid-area:1/1/-1/2}#cam>:not(#cbox){grid-column:2}#cam .cr{flex-wrap:wrap}#cam .cr span{display:none}#cstrip{grid-row:3}.cb{grid-row:4}}
+@media(max-height:480px) and (orientation:landscape){#cam{display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 270px;padding-top:8px}#cbox{grid-area:1/1/-1/2}#cam>:not(#cbox){grid-column:2}#cam .cr{flex-wrap:wrap}#cam .cr span{display:none}#cfilm{grid-row:3;min-width:0}.cb{grid-row:4}}
+#cfilm{flex:none;min-width:0}#cpick{position:relative}#cadjb{position:absolute;right:0;top:0;width:58px;padding:0 12px 0 0;border:0;border-radius:0;background:linear-gradient(90deg,#0000,#000 30%);display:grid;place-items:center end}#cadjb.on{color:#ffd60a}
+#cstrip .mod::after{content:"•";margin-left:4px;color:#ffd60a}
+#amain,#aname{display:flex;flex-direction:column;gap:6px;padding:0 12px}#amain[hidden],#aname[hidden]{display:none}
+.ar{display:flex;gap:6px;align-items:center}#atitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cadj button{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:22px;background:#ffffff24;color:#fff;font-size:14px;touch-action:manipulation}#cadj button:disabled{opacity:.4}#cadj #adone,#cadj #aadd{background:#ffd60a;color:#000}
+#akeys,#actl{position:relative;display:flex;gap:6px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 -12px;padding:0 12px}#akeys::-webkit-scrollbar,#actl::-webkit-scrollbar{display:none}
+#cadj #akeys button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:66px;padding:3px 10px;border-radius:10px;font-size:12px;line-height:1.300;white-space:nowrap}#cadj #akeys button[hidden]{display:none}#akeys b{font-size:14px;font-variant-numeric:tabular-nums}#akeys .mod b{color:#ffd60a}#akeys [aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffd60a}
+#actl{align-items:center;min-height:44px}#actl input{flex:1;min-width:0;height:44px;accent-color:#ffd60a}#cadj #actl [aria-pressed=true]{background:#ffd60a;color:#000}
+#aname label{margin:0;font-size:14px}#aname input{font-size:16px;background:#ffffff1f;color:#fff;border-color:#ffffff40;-webkit-user-select:text;user-select:text}#aname .ar button{flex:1}
+body:has(#cam:not([hidden])) #toast{bottom:auto;top:calc(66px + env(safe-area-inset-top,0px))}
+#cadj #actl:has(input) button{width:48px;padding:0;font-size:20px}

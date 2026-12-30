@@ -1,9 +1,9 @@
 // Raise ?v= in index.html and here when a file changes, so old and new files never mix.
 // Network first, so a new version shows up at once. The saved copy is for offline use.
 // The OCR files in ocr/ are large and never change, so once saved they are served from the copy.
-const C='film-lab-5';
+const C='film-lab-6';
 const F=['400','500','600','700'].flatMap(w=>['thai','latin'].map(s=>`../web/fonts/anuphan-${s}-${w}-normal.woff2`)).concat(['400','500','700'].map(w=>`../web/fonts/inter-latin-${w}-normal.woff2`));
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','style.css?v=5','engine.js?v=5','reader.js?v=5','app.js?v=5','sample.jpg','icon.png','manifest.webmanifest','../web/fonts.css',...F])))});
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','style.css?v=6','engine.js?v=6','reader.js?v=6','app.js?v=6','sample.jpg','icon.png','manifest.webmanifest','../web/fonts.css',...F])))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>/^film-lab-/.test(x)&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

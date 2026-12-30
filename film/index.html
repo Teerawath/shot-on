@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ห้องล้างฟิล์ม"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#006b3c"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <link rel="stylesheet" href="../web/fonts.css">
-<link rel="stylesheet" href="style.css?v=5"></head><body>
+<link rel="stylesheet" href="style.css?v=6"></head><body>
 <header id="top"><h1>ห้องล้างฟิล์ม</h1><button id="camb">กล้อง</button><button id="open">เพิ่มรูป</button><button id="save" class="solid">บันทึกรูป</button></header>
 <main>
 <section id="stage" aria-label="ภาพตัวอย่าง">
@@ -40,12 +40,18 @@
   <div class="cr"><button id="cclose" aria-label="ปิดกล้อง"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button id="ctorch" aria-label="ไฟฉาย" hidden><svg viewBox="0 0 24 24"><path d="M13 3L6 13h5l-1 8 7-10h-5z"/></svg></button><span></span><button id="cevb" aria-expanded="false" aria-controls="cevw"></button><button id="cratio" aria-label="สัดส่วนภาพ"></button><button id="cnative">กล้องเครื่อง</button></div>
   <div id="cbox"><canvas id="cview" role="img" aria-label="ภาพสดจากกล้อง"></canvas><div id="cwait"><p role="status"></p><div id="cfail" class="row" hidden><button id="cretry">ลองใหม่</button><button id="cnat2">ถ่ายด้วยกล้องเครื่อง</button></div></div>
     <div id="cl"><label id="cevw" hidden><span>ความสว่าง <output id="cevo"></output></span><input id="cev" type="range" min="-2" max="2" step=".1"></label><span id="cmm"></span><div id="clens" role="group" aria-label="ระยะเลนส์"></div></div></div>
-  <div id="cstrip" aria-label="เลือกสูตร"></div>
+  <div id="cfilm">
+    <div id="cpick"><div id="cstrip" aria-label="เลือกสูตร"></div><button id="cadjb" aria-label="ปรับค่าสูตร"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button></div>
+    <div id="cadj" role="group" aria-label="ปรับค่าสูตร" hidden>
+      <div id="amain"><div class="ar"><b id="atitle"></b><button id="areset">คืนค่า</button><button id="asave">บันทึกสูตร</button><button id="adone">เสร็จ</button></div><div id="akeys"></div><div id="actl"></div></div>
+      <form id="aname" autocomplete="off" hidden><label for="anew">ชื่อสูตรใหม่</label><input type="text" id="anew" maxlength="60"><div class="ar"><button type="button" id="acancel">ยกเลิก</button><button type="button" id="aover">ทับสูตรเดิม</button><button type="submit" id="aadd">เพิ่มสูตรใหม่</button></div></form>
+    </div>
+  </div>
   <div class="cb"><button id="croll"><b></b></button><button id="cshot" aria-label="ถ่ายรูป"></button><button id="cflip" aria-label="สลับกล้องหน้าหลัง"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4.500M20 13a8 8 0 0 1-14 4.500M18 2.500v4h-4M6 21.500v-4h4"/></svg></button></div>
 </div>
 <div id="roll" role="dialog" aria-label="รูปที่ถ่าย" hidden><div class="cr"><button id="rback">กลับไปกล้อง</button><button id="rclear">ล้างรูปที่บันทึกแล้ว</button></div><h2 id="rollt"></h2><div id="rgrid"></div><button id="rsave" class="red"></button></div>
 <input id="fNative" type="file" accept="image/*" capture="environment" hidden><input id="fPhoto" type="file" accept="image/*" multiple hidden><input id="fShot" type="file" accept="image/*" multiple hidden>
 <input id="fBack" type="file" accept=".json,application/json" hidden>
 <script>addEventListener('error',e=>{if(!e.message)return;const p=document.createElement('p');p.className='warn';p.textContent='แอปขัดข้อง ปิดแล้วเปิดใหม่ ถ้ายังเป็นอยู่ให้แคปข้อความนี้: '+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno;document.getElementById('stage').prepend(p)})</script>
-<script src="engine.js?v=5"></script><script src="reader.js?v=5"></script><script src="app.js?v=5"></script>
+<script src="engine.js?v=6"></script><script src="reader.js?v=6"></script><script src="app.js?v=6"></script>
 </body></html>
