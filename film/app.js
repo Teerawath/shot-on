@@ -387,7 +387,8 @@ async function widest(st, ask) {
   try { const n = await ask({ deviceId: { exact: pickd.d.deviceId }, ...FULL }); C.best = pickd.d.deviceId; return n; }
   catch { return ask({ facingMode: { ideal: 'environment' }, ...FULL }); }
 }
-const STOPS = [.5, 1, 1.5, 2, 3, 5], MAXZ = 10;
+// iPhone 18 Pro Max: ultra wide 13 mm, main 24 mm (2x is its centre crop), telephoto 100 mm (8x is its centre crop)
+const STOPS = [.5, 1, 2, 4, 8], MAXZ = 15, mmOf = z => z < 1 ? z * 26 : z < 4 ? z * 24 : z * 25;
 const zmin = () => C.range ? Math.min(1, C.range[0]) : 1, zmax = () => Math.max(MAXZ, 1);
 let zWant = null, zBusy = false;
 function setZoom(z) {
@@ -406,7 +407,7 @@ function lenses() {
 function lensMarks() { // the nearest lens at or below the zoom shows the live number, as on the iPhone
   const l = [...$('clens').children], on = l.filter(b => +b.dataset.z <= C.zoom + .001).at(-1) || l[0];
   for (const b of l) { const a = b === on; b.setAttribute('aria-pressed', a); b.textContent = a ? zt(C.zoom) + '×' : zt(+b.dataset.z); }
-  $('cmm').textContent = C.front ? '' : `≈ ${Math.round(C.zoom * 24)} mm`;
+  $('cmm').textContent = C.front ? '' : `≈ ${Math.round(mmOf(C.zoom))} mm`;
 }
 async function start() {
   halt(); const me = seq; camSay('กำลังเปิดกล้อง…');

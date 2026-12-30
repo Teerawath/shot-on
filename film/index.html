@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ห้องล้างฟิล์ม"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#006b3c"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <link rel="stylesheet" href="../web/fonts.css">
-<link rel="stylesheet" href="style.css?v=4"></head><body>
+<link rel="stylesheet" href="style.css?v=5"></head><body>
 <header id="top"><h1>ห้องล้างฟิล์ม</h1><button id="camb">กล้อง</button><button id="open">เพิ่มรูป</button><button id="save" class="solid">บันทึกรูป</button></header>
 <main>
 <section id="stage" aria-label="ภาพตัวอย่าง">
@@ -47,5 +47,5 @@
 <input id="fNative" type="file" accept="image/*" capture="environment" hidden><input id="fPhoto" type="file" accept="image/*" multiple hidden><input id="fShot" type="file" accept="image/*" multiple hidden>
 <input id="fBack" type="file" accept=".json,application/json" hidden>
 <script>addEventListener('error',e=>{if(!e.message)return;const p=document.createElement('p');p.className='warn';p.textContent='แอปขัดข้อง ปิดแล้วเปิดใหม่ ถ้ายังเป็นอยู่ให้แคปข้อความนี้: '+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno;document.getElementById('stage').prepend(p)})</script>
-<script src="engine.js?v=4"></script><script src="reader.js?v=4"></script><script src="app.js?v=4"></script>
+<script src="engine.js?v=5"></script><script src="reader.js?v=5"></script><script src="app.js?v=5"></script>
 </body></html>
