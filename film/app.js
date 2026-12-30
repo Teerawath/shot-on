@@ -127,7 +127,7 @@ function stripDraw() { // small previews of every open photo, after the main pic
 // ---------- render ----------
 const lutMemo = new Map();
 function lutFor(r, n, adj) {
-  const k = JSON.stringify([n, adj || 0, r.sim, r.wb, r.kelvin, r.wbR, r.wbB, r.dr, r.drp, r.highlight, r.shadow, r.color, r.cce, r.ccb, r.monoWC, r.monoMG]);
+  const k = JSON.stringify([n, adj || 0, r.sim, r.exp, r.fix, r.wb, r.kelvin, r.wbR, r.wbB, r.dr, r.drp, r.highlight, r.shadow, r.color, r.cce, r.ccb, r.monoWC, r.monoMG]);
   if (!lutMemo.has(k)) { if (lutMemo.size > 120) lutMemo.delete(lutMemo.keys().next().value); lutMemo.set(k, Film.lut(r, n, adj)); }
   return lutMemo.get(k);
 }
@@ -150,13 +150,14 @@ function thumbs() {
 }
 
 // ---------- frames ----------
+const third = v => { const n = Math.round(Math.abs(v) * 3), w = n / 3 | 0, f = ['', '⅓', '⅔'][n % 3]; return (n ? v > 0 ? '+' : '−' : '') + (w || !f ? w : '') + f; };
 const sg = v => v > 0 ? '+' + v : String(v).replace('-', '−');
 const wbText = r => (r.wb === 'Kelvin' ? r.kelvin + 'K' : r.wb) + (r.wbR || r.wbB ? ` R${sg(r.wbR)} B${sg(r.wbB)}` : '');
 function rows(r) {
   const m = Film.isMono(r);
-  return [['Film', r.sim], ['White balance', wbText(r)], ['Dynamic range', r.dr], r.drp !== 'Off' && ['DR priority', r.drp], ['Highlight', sg(r.highlight)], ['Shadow', sg(r.shadow)],
+  return [['Film', r.sim], r.exp && ['แสงของสูตร', third(r.exp) + ' EV'], ['White balance', wbText(r)], ['Dynamic range', r.dr], r.drp !== 'Off' && ['DR priority', r.drp], ['Highlight', sg(r.highlight)], ['Shadow', sg(r.shadow)],
     m ? (r.monoWC || r.monoMG) && ['Mono WC / MG', sg(r.monoWC) + ' / ' + sg(r.monoMG)] : ['Color', sg(r.color)],
-    ['Sharpness', sg(r.sharpness)], ['Noise red.', sg(r.nr)], ['Clarity', sg(r.clarity)], ['Grain', r.grain === 'Off' ? 'Off' : r.grain + ', ' + r.grainSize], ['Color Chrome', r.cce], ['FX Blue', r.ccb], r.iso && ['ISO', r.iso], r.ev && ['Exposure', r.ev]].filter(Boolean);
+    ['Sharpness', sg(r.sharpness)], ['Noise red.', sg(r.nr)], ['Clarity', sg(r.clarity)], ['Grain', r.grain === 'Off' ? 'Off' : r.grain + ', ' + r.grainSize], ['Color Chrome', r.cce], ['FX Blue', r.ccb], r.iso && ['ISO', r.iso], r.ev && ['Exposure', r.ev], r.fix && ['สีละเอียด', 'จากรูปตัวอย่าง']].filter(Boolean);
 }
 const FONT = 'Inter,Anuphan,system-ui,sans-serif';
 function compose(cv, img, r, ex) {
@@ -269,7 +270,7 @@ function importText() {
 function next() { const q = queue.shift(); if (q) openEdit({ ...q.r, id: '' }, q); else closeEdit(); }
 
 // ---------- editor ----------
-const LABEL = { sim: 'Film simulation', wb: 'White balance', kelvin: 'อุณหภูมิสี (K)', wbR: 'WB shift: Red', wbB: 'WB shift: Blue', dr: 'Dynamic range', drp: 'D range priority', highlight: 'Highlight', shadow: 'Shadow', color: 'Color', sharpness: 'Sharpness', nr: 'Noise reduction', clarity: 'Clarity', grain: 'Grain effect', grainSize: 'Grain size', cce: 'Color Chrome Effect', ccb: 'Color Chrome FX Blue', monoWC: 'Mono: Warm / Cool', monoMG: 'Mono: Magenta / Green', iso: 'ISO', ev: 'Exposure compensation', notes: 'โน้ต' };
+const LABEL = { exp: 'แสงของสูตร (EV)', sim: 'Film simulation', wb: 'White balance', kelvin: 'อุณหภูมิสี (K)', wbR: 'WB shift: Red', wbB: 'WB shift: Blue', dr: 'Dynamic range', drp: 'D range priority', highlight: 'Highlight', shadow: 'Shadow', color: 'Color', sharpness: 'Sharpness', nr: 'Noise reduction', clarity: 'Clarity', grain: 'Grain effect', grainSize: 'Grain size', cce: 'Color Chrome Effect', ccb: 'Color Chrome FX Blue', monoWC: 'Mono: Warm / Cool', monoMG: 'Mono: Magenta / Green', iso: 'ISO', ev: 'Exposure compensation', notes: 'โน้ต' };
 function slider(id, label, [min, max, step], value, fn, show = sg) {
   const o = el('output', { textContent: show(value) }), i = el('input', { type: 'range', id, min, max, step }); i.value = value;
   i.oninput = () => { o.textContent = show(+i.value); fn(+i.value); }; return el('label', { className: 'sl' }, el('span', {}, label, o), i);
@@ -279,13 +280,14 @@ function openEdit(r, m = null) {
   draft = { ...Film.norm(r), id: r.id || '', at: r.at || 0, shot: r.shot || '' }; meta = m; const f = $('edit');
   const set = (k, v) => { draft[k] = v; vis(); draw(); };
   const pick = k => { const s = el('select', { id: 'e-' + k }, ...Film.ENUM[k].map(v => el('option', { value: v, textContent: v }))); s.value = draft[k]; s.onchange = () => set(k, s.value); return el('label', {}, LABEL[k], s); };
-  const num = k => slider('e-' + k, LABEL[k], Film.NUM[k], draft[k], v => set(k, v), k === 'kelvin' ? v => v + 'K' : sg);
+  const num = k => slider('e-' + k, LABEL[k], Film.NUM[k], draft[k], v => set(k, v), k === 'kelvin' ? v => v + 'K' : k === 'exp' ? third : sg);
   const text = (k, tag = 'input') => { const i = el(tag, { id: 'e-' + k }); if (tag === 'input') i.type = 'text'; i.value = draft[k]; i.oninput = () => { draft[k] = i.value; if (k === 'name') { same(); draw(); } }; return el('label', {}, k === 'name' ? 'ชื่อสูตร' : LABEL[k], i); };
   const two = (...a) => el('div', { className: 'two' }, ...a);
   const rep = el('input', { type: 'checkbox', id: 'e-rep' }), repL = el('label', { hidden: true }, rep, 'แทนที่สูตรเดิมที่ชื่อนี้');
   const twin = () => mine.find(x => x.id !== draft.id && x.name.trim().toLowerCase() === draft.name.trim().toLowerCase());
   const same = () => { repL.hidden = !twin(); };
   f.replaceChildren(el('h2', { textContent: draft.id ? 'แก้ไขสูตร' : m ? 'ตรวจค่าก่อนบันทึก' + (queue.length ? ` (เหลืออีก ${queue.length})` : '') : 'สูตรใหม่' }));
+  if (m?.say) f.append(el('p', { className: 'warn', textContent: m.say }));
   if (m) {
     const miss = ['wb', 'dr', 'highlight', 'shadow', 'color', 'sharpness', 'nr', 'clarity', 'grain', 'cce', 'ccb'].filter(k => !m.seen.includes(k) && !(k === 'color' && Film.isMono(draft))), un = m.unsure.filter(k => LABEL[k]);
     const w = [m.noSim && 'ไม่พบชื่อ film simulation เลือกเองก่อนบันทึก', un.length && 'อ่านไม่ชัด เช็กเครื่องหมาย + − ด้วย: ' + un.map(k => LABEL[k]).join(', '), miss.length && 'หาไม่เจอ ใช้ค่ากลางแทน: ' + miss.map(k => LABEL[k]).join(', ')].filter(Boolean);
@@ -294,7 +296,8 @@ function openEdit(r, m = null) {
   }
   const kel = num('kelvin'), mono = two(num('monoWC'), num('monoMG')), colr = num('color'), gs = pick('grainSize');
   const vis = () => { kel.hidden = draft.wb !== 'Kelvin'; const mo = Film.isMono(draft); mono.hidden = !mo; colr.hidden = mo; gs.hidden = draft.grain === 'Off'; };
-  f.append(text('name'), repL, pick('sim'), pick('wb'), kel, two(num('wbR'), num('wbB')), two(pick('dr'), pick('drp')), two(num('highlight'), num('shadow')), colr, mono, two(num('sharpness'), num('nr')), num('clarity'), two(pick('grain'), gs), two(pick('cce'), pick('ccb')), two(text('iso'), text('ev')), text('notes', 'textarea'),
+  const fx = el('input', { type: 'checkbox', checked: !!draft.fix }), fix0 = draft.fix; fx.onchange = () => set('fix', fx.checked ? fix0 : null);
+  f.append(text('name'), repL, ...(fix0 ? [el('label', { className: 'chk' }, fx, 'ใช้สีละเอียดจากรูปตัวอย่าง (มีผลเฉพาะในแอปนี้)')] : []), pick('sim'), num('exp'), pick('wb'), kel, two(num('wbR'), num('wbB')), two(pick('dr'), pick('drp')), two(num('highlight'), num('shadow')), colr, mono, two(num('sharpness'), num('nr')), num('clarity'), two(pick('grain'), gs), two(pick('cce'), pick('ccb')), two(text('iso'), text('ev')), text('notes', 'textarea'),
     el('div', { className: 'row' }, btn(m ? (queue.length ? 'ข้ามสูตรนี้' : 'ไม่บันทึก') : 'ยกเลิก', () => { drop(); next(); }), el('button', { type: 'submit', className: 'go', textContent: 'บันทึกสูตร' })));
   const drop = () => { if (m?.url) URL.revokeObjectURL(m.url); };
   vis(); same();
@@ -343,6 +346,65 @@ async function save() {
   $('outt').textContent = [files.length && (many ? `เสร็จแล้ว ${files.length} รูป` : touch ? 'กดบันทึกแล้วเลือก “บันทึกภาพ” หรือแตะค้างที่รูป' : 'รูปพร้อมแล้ว'), bad.length && `สร้างไม่ได้: รูปที่ ${bad.join(', ')}`].filter(Boolean).join(' · ');
   $('outgo').hidden = !files.length; $('outgo').textContent = files.length > 1 ? `บันทึก ${files.length} รูป` : 'บันทึก / แชร์'; $('outgo').onclick = async () => { if (await send(...files)) $('outt').textContent = touch ? 'ส่งไปยังแผ่นแชร์แล้ว' : 'ดาวน์โหลดแล้ว'; }; $('outgo').focus();
 }
+
+// ---------- recipe from example pictures ----------
+const X = { a: null, b: null, box: [0, 0, 1, 1], job: 0, blob: null };
+const LONG = 1600;
+function openMatch() { if (draft) return toast('บันทึกหรือปิดสูตรที่แก้อยู่ก่อน'); $('ex').hidden = false; matchPaint(); }
+function closeMatch() { X.job++; X.a = X.b = null; $('ex').hidden = true; $('xres').replaceChildren(); $('xerr').hidden = true; }
+const matchSay = t => { $('xerr').hidden = !t; $('xerr').textContent = t || ''; };
+async function matchAdd(slot, files) {
+  files = [...files].filter(f => f.type.startsWith('image/') || /\.(hei[cf]|jpe?g|png|webp)$/i.test(f.name)).slice(0, 2); if (!files.length) return; matchSay('');
+  try { for (const [i, f] of files.entries()) { const cv = fit(await decode(f), LONG); if (files.length === 2) X[i ? 'b' : 'a'] = cv; else X[slot] = cv; } } catch { return matchSay('เปิดรูปนี้ไม่ได้ ลองใช้ JPG หรือ PNG'); }
+  matchFind();
+}
+const sameShape = () => !X.a || !X.b || Math.abs(X.a.width / X.a.height / (X.b.width / X.b.height) - 1) < .02;
+function matchFind() { X.job++; if (X.b) X.box = X.a && sameShape() ? Match.find(X.a, X.b) : Match.find(X.b); matchPaint(); }
+function matchPaint() {
+  $('xres').replaceChildren(); for (const k of ['a', 'b']) { const w = $('x' + k), c = w.querySelector('canvas'), v = X[k]; w.classList.toggle('has', !!v); if (v) { const s = fit(v, 900); c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); } w.querySelector('.box').hidden = !v || k === 'a' && !X.b; }
+  $('xswap').hidden = !(X.a && X.b); $('xadel').hidden = !X.a; $('xgo').disabled = !X.b; $('xhint').hidden = !X.b; $('xgo').textContent = 'แกะสูตร'; boxPaint(); matchSay(sameShape() ? '' : 'สองรูปสัดส่วนไม่เท่ากัน ใช้รูปแคปขนาดเดียวกันทั้งคู่ หรือเอารูปก่อนแต่งออก');
+}
+function boxPaint() { const [l, t, r, b] = X.box.map(v => v * 100 + '%'); for (const e of document.querySelectorAll('#ex .box')) Object.assign(e.style, { left: l, top: t, width: `calc(${r} - ${l})`, height: `calc(${b} - ${t})` }); }
+for (const e of document.querySelectorAll('#ex .box')) { // drag a corner to resize, the middle to move
+  let from = null;
+  e.onpointerdown = v => { v.preventDefault(); e.setPointerCapture(v.pointerId); const p = e.parentElement.getBoundingClientRect(); from = { x: v.clientX, y: v.clientY, w: p.width, h: p.height, box: [...X.box], c: v.target.dataset.c || 'm' }; };
+  e.onpointermove = v => { if (!from) return; const dx = (v.clientX - from.x) / from.w, dy = (v.clientY - from.y) / from.h, [l, t, r, b] = from.box, c = from.c, lim = (x, a, z) => Math.max(a, Math.min(z, x)), m = .08;
+    if (c === 'm') { const x = lim(dx, -l, 1 - r), y = lim(dy, -t, 1 - b); X.box = [l + x, t + y, r + x, b + y]; }
+    else X.box = [c.includes('w') ? lim(l + dx, 0, r - m) : l, c.includes('n') ? lim(t + dy, 0, b - m) : t, c.includes('e') ? lim(r + dx, l + m, 1) : r, c.includes('s') ? lim(b + dy, t + m, 1) : b]; boxPaint(); };
+  e.onpointerup = e.onpointercancel = () => { if (!from) return; from = null; X.job++; $('xres').replaceChildren(); $('xgo').disabled = false; $('xgo').textContent = 'แกะสูตร'; };
+}
+const cutBox = (cv, edge) => { const [l, t, r, b] = X.box, w = (r - l) * cv.width, h = (b - t) * cv.height, k = Math.min(1, edge / Math.max(w, h)), c = el('canvas', { width: Math.max(1, w * k), height: Math.max(1, h * k) }); c.getContext('2d').drawImage(cv, l * cv.width, t * cv.height, w, h, 0, 0, c.width, c.height); return c; };
+async function matchGo() {
+  if (!X.b || !sameShape()) return; const me = ++X.job, two = !!X.a, go = $('xgo'); matchSay(''); go.disabled = true; $('xres').replaceChildren(); go.textContent = 'กำลังแกะ…'; await new Promise(s => setTimeout(s, 30));
+  try {
+    const g = two ? Match.pair(X.a, X.b, X.box) : Match.alone(X.b, X.box);
+    if (two && g.alike < .6) return matchSay('สองรูปนี้ดูไม่ใช่ภาพเดียวกัน หรือวางไม่ตรงกัน ใช้รูปแคปก่อนและหลังจากโพสต์เดียวกัน');
+    if (g.to.length < 6) return matchSay('รูปนี้มีสีน้อยเกินไป ลองขยายกรอบหรือใช้รูปอื่น');
+    const res = await Match.fit(g, { rough: !two, signal: { get aborted() { return me !== X.job; } }, on: v => { if (me === X.job) go.textContent = `กำลังแกะ ${Math.round(v * 100)}%`; } });
+    if (me === X.job) matchShow(res, two);
+  } catch (e) { if (e?.code !== 'cancelled') matchSay('แกะไม่สำเร็จ ลองปรับกรอบแล้วลองใหม่'); }
+  finally { if (me === X.job) { go.disabled = false; go.textContent = 'แกะสูตร'; } }
+}
+function matchShow(res, two) {
+  let on = 0; const want = cutBox(X.b, 700), src = two ? cutBox(X.a, 700) : P[cur] ? fit(P[cur].sm, 700) : null, got = el('canvas'), info = el('div'), pickRow = el('div', { className: 'row' });
+  const close = o => Math.max(0, Math.round(100 - o * 5)), show = i => {
+    on = i; const { recipe: r, off, plain } = res.all[i]; [...pickRow.children].forEach((b, q) => b.setAttribute('aria-pressed', q === i));
+    if (src && small) { small.source(src); const o = small.draw(r, lutFor(r, 33, {}), 1); got.width = o.width; got.height = o.height; got.getContext('2d').drawImage(o, 0, 0); if (P[cur]) small.source(P[cur].sm); }
+    info.replaceChildren(el('p', { textContent: two ? `สีต่างจากตัวอย่างเฉลี่ย ${off.toFixed(1)}% (ก่อนแต่งต่าง ${res.before.toFixed(1)}%)` + (r.fix ? ` ถ้าใช้แค่ค่าสูตรบนกล้องจริงจะต่าง ${plain.toFixed(1)}%` : '') : 'มีรูปเดียว แอปต้องเดาว่าสีเดิมเป็นอย่างไร ค่าที่ได้จึงเป็นแค่จุดเริ่มต้น ถ้ามีรูปก่อนแต่งจะแม่นกว่ามาก' }),
+      el('dl', {}, ...rows(r).filter(([k]) => !['Sharpness', 'Noise red.', 'Clarity', 'Grain'].includes(k)).map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v })))));
+  };
+  res.all.forEach((x, i) => pickRow.append(btn(x.recipe.sim, () => show(i))));
+  $('xres').replaceChildren(el('div', { className: 'xcmp' }, el('figure', {}, want, el('figcaption', { textContent: 'ตัวอย่าง' })), ...(src ? [el('figure', {}, got, el('figcaption', { textContent: two ? 'สูตรที่แกะได้' : 'ใส่กับรูปที่เปิดอยู่' }))] : [])), el('h3', { textContent: 'ฟิล์มที่ใกล้ที่สุด' }), pickRow, info,
+    btn('ใช้สูตรนี้', async () => {
+      const r = res.all[on].recipe, shot = await toBlob(cutBox(X.b, 1200), .85); closeMatch(); tab('film');
+      queue = [{ r: { ...r, name: '', notes: two ? 'แกะโทนจากรูปก่อน/หลัง' : 'เดาโทนจากรูปเดียว' }, shot, seen: Object.keys(LABEL), unsure: [], say: 'ตั้งชื่อแล้วบันทึกได้เลย เกรน ความคม และ Clarity แกะจากรูปไม่ได้ เลือกเองได้ด้านล่าง' }]; next(); $('panel').scrollIntoView?.({ block: 'nearest' }); $('e-name')?.focus();
+    }, 'go'));
+  show(0); $('xres').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('match').onclick = openMatch; $('xclose').onclick = closeMatch; $('xgo').onclick = matchGo;
+let xslot = 'b'; for (const k of ['a', 'b']) $('x' + k + 'pick').onclick = () => { xslot = k; $('fMatch').click(); };
+$('fMatch').onchange = e => { matchAdd(xslot, e.target.files); e.target.value = ''; };
+$('xswap').onclick = () => { [X.a, X.b] = [X.b, X.a]; X.job++; matchPaint(); }; $('xadel').onclick = () => { X.a = null; matchFind(); };
 
 // ---------- camera ----------
 // Live view: video frame -> small canvas -> the same shader as the editor. A shot is the full video frame.
@@ -435,11 +497,12 @@ function camStrip() { $('cstrip').replaceChildren(...[...mine, ...STOCK].map(r =
 // ---------- recipe values while shooting ----------
 // Changes sit in C.mods, one set per recipe, and stay until reset or saved. The stored recipe is not touched.
 const camLook = () => withMod(S.sel, C.mods[S.sel]);
-const ADJ = { sim: 'Film', highlight: 'Highlight', shadow: 'Shadow', color: 'Color', monoWC: 'Mono WC', monoMG: 'Mono MG', wb: 'WB', kelvin: 'Kelvin', wbR: 'WB Red', wbB: 'WB Blue', dr: 'DR', drp: 'DR priority', clarity: 'Clarity', grain: 'Grain', grainSize: 'Grain size', cce: 'Color Chrome', ccb: 'FX Blue', sharpness: 'Sharpness', nr: 'Noise red.' };
+const ADJ = { sim: 'Film', exp: 'Exposure', highlight: 'Highlight', shadow: 'Shadow', color: 'Color', monoWC: 'Mono WC', monoMG: 'Mono MG', wb: 'WB', kelvin: 'Kelvin', wbR: 'WB Red', wbB: 'WB Blue', dr: 'DR', drp: 'DR priority', clarity: 'Clarity', grain: 'Grain', grainSize: 'Grain size', cce: 'Color Chrome', ccb: 'FX Blue', sharpness: 'Sharpness', nr: 'Noise red.' };
 const adjHas = (k, r) => k === 'sim' ? !r.id.startsWith('stock:') : k === 'kelvin' ? r.wb === 'Kelvin' : k === 'color' ? !Film.isMono(r) : k === 'monoWC' || k === 'monoMG' ? Film.isMono(r) : k === 'grainSize' ? r.grain !== 'Off' : true;
-const adjShow = (k, v) => k === 'kelvin' ? v + 'K' : Film.NUM[k] ? sg(v) : v;
+const adjShow = (k, v) => k === 'kelvin' ? v + 'K' : k === 'exp' ? third(v) : Film.NUM[k] ? sg(v) : v;
 let adjKey = 'highlight';
 function adjSet(k, v) {
+  if (k === 'exp') v = Film.norm({ exp: v }).exp;
   const id = camLook().id, b = byId(id), m = { ...C.mods[id] }; if (v === b[k]) delete m[k]; else m[k] = v;
   if (Object.keys(m).length) C.mods[id] = m; else delete C.mods[id];
   keepCam(); adjMarks(); for (const c of $('cstrip').children) c.classList.toggle('mod', !!C.mods[c.dataset.id]);

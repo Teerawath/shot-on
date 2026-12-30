@@ -32,9 +32,11 @@ const Film = (() => {
   const DR = { 'Auto': 0, 'DR100': 0, 'DR200': .45, 'DR400': 1 };
   const PRI = { 'Off': 0, 'Auto': .5, 'Weak': .6, 'Strong': 1.1 };
 
-  const NUM = { kelvin: [2500, 10000, 50], wbR: [-9, 9, 1], wbB: [-9, 9, 1], highlight: [-2, 4, .5], shadow: [-2, 4, .5], color: [-4, 4, 1], sharpness: [-4, 4, 1], nr: [-4, 4, 1], clarity: [-5, 5, 1], monoWC: [-18, 18, 1], monoMG: [-18, 18, 1] };
+  const NUM = { exp: [-2, 2, 1 / 3], kelvin: [2500, 10000, 50], wbR: [-9, 9, 1], wbB: [-9, 9, 1], highlight: [-2, 4, .5], shadow: [-2, 4, .5], color: [-4, 4, 1], sharpness: [-4, 4, 1], nr: [-4, 4, 1], clarity: [-5, 5, 1], monoWC: [-18, 18, 1], monoMG: [-18, 18, 1] };
   const ENUM = { sim: Object.keys(SIMS), wb: Object.keys(WB), grain: Object.keys(LV), grainSize: ['Small', 'Large'], cce: Object.keys(LV), ccb: Object.keys(LV), dr: Object.keys(DR), drp: Object.keys(PRI) };
-  const BASE = { name: '', sim: 'PROVIA / Standard', wb: 'Auto', kelvin: 5500, wbR: 0, wbB: 0, dr: 'Auto', drp: 'Off', highlight: 0, shadow: 0, color: 0, sharpness: 0, nr: 0, clarity: 0, grain: 'Off', grainSize: 'Small', cce: 'Off', ccb: 'Off', monoWC: 0, monoMG: 0, iso: '', ev: '', notes: '' };
+  // fix: 8 hue bands x [hue shift, chroma, lightness], learned from a before/after pair; null for a normal recipe
+  const FIXMAX = [40, .8, .15];
+  const BASE = { fix: null, exp: 0, name: '', sim: 'PROVIA / Standard', wb: 'Auto', kelvin: 5500, wbR: 0, wbB: 0, dr: 'Auto', drp: 'Off', highlight: 0, shadow: 0, color: 0, sharpness: 0, nr: 0, clarity: 0, grain: 'Off', grainSize: 'Small', cce: 'Off', ccb: 'Off', monoWC: 0, monoMG: 0, iso: '', ev: '', notes: '' };
 
   const ALIAS = { cc: 'Classic Chrome', cn: 'Classic Neg.', cneg: 'Classic Neg.', nc: 'Classic Neg.', nn: 'Nostalgic Neg.', ebb: 'ETERNA Bleach Bypass', bb: 'ETERNA Bleach Bypass', ph: 'PRO Neg. Hi', ps: 'PRO Neg. Std', pnh: 'PRO Neg. Hi', pns: 'PRO Neg. Std', ra: 'REALA ACE', std: 'PROVIA / Standard' };
   const key = s => String(s).toLowerCase().replace(/[^a-z0-9+]/g, '');
@@ -56,6 +58,7 @@ const Film = (() => {
       if (Number.isFinite(v)) { const [a, b, st] = NUM[k]; r[k] = Math.min(b, Math.max(a, Math.round(v / st) * st)); }
     }
     for (const k in ENUM) if (k !== 'sim') { const m = ENUM[k].find(x => key(x) === key(o[k] ?? '')); if (m) r[k] = m; }
+    if (Array.isArray(o.fix) && o.fix.length === 24 && o.fix.every(Number.isFinite) && o.fix.some(Boolean)) r.fix = o.fix.map((v, i) => Math.max(-FIXMAX[i % 3], Math.min(FIXMAX[i % 3], v)));
     r.sim = simOf(o.sim ?? '') || BASE.sim;
     return r;
   }
@@ -92,26 +95,27 @@ const Film = (() => {
   }
 
   // adj: {ev, warm, tint} from the photo sliders
-  function lut(r, n = 33, adj = {}) {
-    const sim = SIMS[r.sim], curve = curveOf(sim, r), out = new Float32Array(n * n * n * 4);
-    const g = wbGains(r), ev = 2 ** (adj.ev || 0), w = (adj.warm || 0) * .05, tn = (adj.tint || 0) * .03;
+  // pts: flat list of 0..1 colours to run instead of the full cube
+  function lut(r, n = 33, adj = {}, pts = null) {
+    const sim = SIMS[r.sim], curve = curveOf(sim, r), out = new Float32Array(pts ? pts.length / 3 * 4 : n * n * n * 4);
+    const g = wbGains(r), ev = 2 ** ((adj.ev || 0) + (r.exp || 0)), w = (adj.warm || 0) * .05, tn = (adj.tint || 0) * .03;
     const gr = g[0] * ev * Math.exp(w + tn / 2), gg = ev * g[1] * Math.exp(-tn), gb = g[2] * ev * Math.exp(-w + tn / 2);
     const shoulder = v => v <= .8 ? v : .8 + .2 * (1 - Math.exp(-(v - .8) / .2));
     const pushes = Math.max(gr, gg, gb) > 1.02, hold = v => pushes ? v + (shoulder(v) - v) * Math.min(1, (Math.max(gr, gg, gb) - 1) * 4) : v;
     const cce = LV[r.cce], ccb = LV[r.ccb], satR = (sim.sat || 1) * (1 + (r.color > 0 ? .055 : .07) * r.color);
-    const bands = BANDS.map(([b, h]) => [h, ...(sim.hue?.[b] || [0, 1, 0])]);
+    const bands = BANDS.map(([b, h], i) => [h, ...(sim.hue?.[b] || [0, 1, 0]).map((v, q) => v + (r.fix ? r.fix[i * 3 + q] : 0))]);
     const sT = sim.sTint || [0, 0], hT = sim.hTint || [0, 0];
     let p = 0;
-    for (let bi = 0; bi < n; bi++) for (let gi = 0; gi < n; gi++) for (let ri = 0; ri < n; ri++) {
-      let R = hold(lin(ri / (n - 1)) * gr), G = hold(lin(gi / (n - 1)) * gg), B = hold(lin(bi / (n - 1)) * gb);
+    const px = (ri, gi, bi) => {
+      let R = hold(lin(ri) * gr), G = hold(lin(gi) * gg), B = hold(lin(bi) * gb);
       if (sim.mono) {
         const m = sim.mono, y = curve(enc(Math.min(1, m[0] * R + m[1] * G + m[2] * B)));
         R = G = B = lin(y);
         const t = sim.tone || [0, 0], a = t[0] + r.monoMG * -.0022 + r.monoWC * .0011, b = t[1] + r.monoWC * .0028;
-        if (!a && !b) { out[p++] = y; out[p++] = y; out[p++] = y; out[p++] = 1; continue; }
+        if (!a && !b) { out[p++] = y; out[p++] = y; out[p++] = y; out[p++] = 1; return; }
         const L = Math.cbrt(R), f = 4 * L * (1 - L) * .9 + .1 * (1 - L);
         [R, G, B] = fromLab(L, a * f, b * f);
-        out[p++] = enc(clip(R)); out[p++] = enc(clip(G)); out[p++] = enc(clip(B)); out[p++] = 1; continue;
+        out[p++] = enc(clip(R)); out[p++] = enc(clip(G)); out[p++] = enc(clip(B)); out[p++] = 1; return;
       }
       // tone: half per channel (film-like colour density), half on luminance (keeps hue)
       R = enc(Math.min(1, R)); G = enc(Math.min(1, G)); B = enc(Math.min(1, B));
@@ -138,7 +142,9 @@ const Film = (() => {
         c3 = fromLab(L, a * s0, b * s0);
       }
       out[p++] = enc(clip(c3[0])); out[p++] = enc(clip(c3[1])); out[p++] = enc(clip(c3[2])); out[p++] = 1;
-    }
+    };
+    if (pts) for (let i = 0; i < pts.length; i += 3) px(pts[i], pts[i + 1], pts[i + 2]);
+    else for (let bi = 0; bi < n; bi++) for (let gi = 0; gi < n; gi++) for (let ri = 0; ri < n; ri++) px(ri / (n - 1), gi / (n - 1), bi / (n - 1));
     return { n, data: out };
   }
   const clip = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -226,5 +232,5 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, 3); return this.canvas;
     }
   }
-  return { simOf, SIMS, NUM, ENUM, BASE, norm, isMono, lut, Renderer };
+  return { simOf, FIXMAX, SIMS, NUM, ENUM, BASE, norm, isMono, lut, toLab: (r, g, b) => toLab(lin(r), lin(g), lin(b)), unLab: (L, a, b) => fromLab(L, a, b).map(v => enc(clip(v))), Renderer };
 })();
