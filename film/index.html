@@ -6,12 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ห้องล้างฟิล์ม"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#006b3c"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <link rel="stylesheet" href="../web/fonts.css">
-<link rel="stylesheet" href="style.css"></head><body>
-<header id="top"><h1>ห้องล้างฟิล์ม</h1><button id="camb">กล้อง</button><button id="open">เปิดรูป</button><button id="save" class="solid">บันทึกรูป</button></header>
+<link rel="stylesheet" href="style.css?v=3"></head><body>
+<header id="top"><h1>ห้องล้างฟิล์ม</h1><button id="camb">กล้อง</button><button id="open">เพิ่มรูป</button><button id="save" class="solid">บันทึกรูป</button></header>
 <main>
 <section id="stage" aria-label="ภาพตัวอย่าง">
   <canvas id="view" role="img" aria-label="ภาพที่แต่งแล้ว"></canvas>
-  <div id="bar"><span id="now"></span><button id="cmp" aria-pressed="false">ดูต้นฉบับ</button></div>
+  <div id="strip" hidden aria-label="รูปที่เปิดอยู่"></div>
+  <div id="bar"><span id="now"></span><label id="allw" hidden><input type="checkbox" id="all">แต่งทุกรูปพร้อมกัน</label><button id="cmp" aria-pressed="false">ดูต้นฉบับ</button></div>
 </section>
 <section id="panel">
   <nav role="tablist" id="tabs"><button role="tab" data-t="film">ฟิล์ม</button><button role="tab" data-t="tune">ปรับภาพ</button><button role="tab" data-t="frame">กรอบ</button></nav>
@@ -34,16 +35,17 @@
 </section>
 </main>
 <div id="toast" role="status" hidden><span></span><button></button></div>
-<div id="out" role="dialog" aria-label="บันทึกรูป" hidden><p id="outt"></p><img alt="ภาพที่แต่งเสร็จแล้ว"><div class="row"><button id="outgo">บันทึก / แชร์</button><button id="outx">ปิด</button></div></div>
+<div id="out" role="dialog" aria-label="บันทึกรูป" hidden><p id="outt"></p><div id="outs"></div><div class="row"><button id="outgo">บันทึก / แชร์</button><button id="outx">ปิด</button></div></div>
 <div id="cam" role="dialog" aria-label="กล้องฟิล์ม" hidden>
   <div class="cr"><button id="cclose">ปิด</button><button id="cratio" aria-label="สัดส่วนภาพ"></button><button id="cnative">กล้องเครื่อง</button><button id="cflip">สลับกล้อง</button></div>
-  <div id="cbox"><canvas id="cview" role="img" aria-label="ภาพสดจากกล้อง"></canvas><p id="cwait" role="status"></p></div>
+  <div id="cbox"><canvas id="cview" role="img" aria-label="ภาพสดจากกล้อง"></canvas><div id="cwait"><p role="status"></p><div id="cfail" class="row" hidden><button id="cretry">ลองใหม่</button><button id="cnat2">ถ่ายด้วยกล้องเครื่อง</button></div></div></div>
   <div class="cs"><label><span>สว่าง <output id="cevo"></output></span><input id="cev" type="range" min="-2" max="2" step=".1"></label><label id="czoomw" hidden><span>ซูม</span><input id="czoom" type="range"></label></div>
   <div id="cstrip" aria-label="เลือกสูตร"></div>
   <div class="cb"><button id="croll"><b></b></button><button id="cshot" aria-label="ถ่ายรูป"></button><i></i></div>
 </div>
 <div id="roll" role="dialog" aria-label="รูปที่ถ่าย" hidden><div class="cr"><button id="rback">กลับไปกล้อง</button><button id="rclear">ล้างรูปที่บันทึกแล้ว</button></div><h2 id="rollt"></h2><div id="rgrid"></div><button id="rsave" class="red"></button></div>
-<input id="fNative" type="file" accept="image/*" capture="environment" hidden><input id="fPhoto" type="file" accept="image/*" hidden><input id="fShot" type="file" accept="image/*" multiple hidden>
+<input id="fNative" type="file" accept="image/*" capture="environment" hidden><input id="fPhoto" type="file" accept="image/*" multiple hidden><input id="fShot" type="file" accept="image/*" multiple hidden>
 <input id="fBack" type="file" accept=".json,application/json" hidden>
-<script src="engine.js"></script><script src="reader.js"></script><script src="app.js"></script>
+<script>addEventListener('error',e=>{if(!e.message)return;const p=document.createElement('p');p.className='warn';p.textContent='แอปขัดข้อง ปิดแล้วเปิดใหม่ ถ้ายังเป็นอยู่ให้แคปข้อความนี้: '+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno;document.getElementById('stage').prepend(p)})</script>
+<script src="engine.js?v=3"></script><script src="reader.js?v=3"></script><script src="app.js?v=3"></script>
 </body></html>
