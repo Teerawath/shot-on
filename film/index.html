@@ -4,37 +4,50 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="แต่งรูปด้วยสูตร film simulation นำเข้าสูตรจากรูปแคปได้ ทุกอย่างทำงานในเครื่อง">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ห้องล้างฟิล์ม"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#006b3c"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<meta name="theme-color" content="#0e0e10"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <link rel="stylesheet" href="../web/fonts.css">
-<link rel="stylesheet" href="style.css?v=7"></head><body>
-<header id="top"><h1>ห้องล้างฟิล์ม</h1><button id="camb">กล้อง</button><button id="open">เพิ่มรูป</button><button id="save" class="solid">บันทึกรูป</button></header>
+<link rel="stylesheet" href="style.css?v=8"></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7M4 16l4-4 4 4 3-3 5 5M18 3v6M15 6h6"/></symbol><symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="6" width="9" height="15" rx="1.500"/><path d="M5.500 6V3.500h4V6M3 10.500h9M3 16.500h9M12 9h9v9h-9M15 9v2M18 9v2M15 16v2M18 16v2"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol><symbol id="i-tone" viewBox="0 0 24 24"><path d="M4 4v16h16M4 20c8 0 6-13 16-14"/></symbol><symbol id="i-light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400"/></symbol><symbol id="i-wb" viewBox="0 0 24 24"><path d="M9 14V5a2.500 2.500 0 0 1 5 0v9a4.200 4.200 0 1 1-5 0zM17.500 5H20M17.500 9H20M17.500 13H19"/></symbol><symbol id="i-frame" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.500"/><rect x="7" y="6" width="10" height="9"/><path d="M9 18h6"/></symbol><symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3.500L9 5.500h6L16.500 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/></symbol><symbol id="i-in" viewBox="0 0 24 24"><path d="M12 3v10M8.500 9.500L12 13l3.500-3.500M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h3M12 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="9" cy="17" r="2.500"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5v5h5M4.500 10a8 8 0 1 1-.5 4"/></symbol><symbol id="i-cmp" viewBox="0 0 24 24"><path d="M12 3v18M9 6H4v12h5M15 6h5v12h-5M15 18l5-7"/></symbol><symbol id="i-keep" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4zM12 7.500v5M9.500 10h5"/></symbol><symbol id="i-shot" viewBox="0 0 24 24"><rect x="6" y="2.500" width="12" height="19" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol><symbol id="i-pair" viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1"/><rect x="13" y="5" width="8" height="14" rx="1"/><path d="M13 16l8-7"/></symbol><symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 11h16M4 16h9"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.500 4.500l3 3L8 19zM14 7l3 3"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 4h18v4H3zM10 12h4"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 4h18v4H3zM12 17v-6M9.500 13.500L12 11l2.500 2.500"/></symbol><symbol id="i-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol><symbol id="i-grain" viewBox="0 0 24 24"><path d="M5 5h.01M12 5h.01M19 5h.01M8.500 8.500h.01M15.500 8.500h.01M5 12h.01M12 12h.01M19 12h.01M8.500 15.500h.01M15.500 15.500h.01M5 19h.01M12 19h.01M19 19h.01"/></symbol><symbol id="i-size" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-layer" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5zM3 13.500l9 5 9-5"/></symbol><symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></symbol><symbol id="i-hi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M12 8h7M12 12h8M12 16h7"/></symbol><symbol id="i-lo" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></symbol><symbol id="i-sharp" viewBox="0 0 24 24"><path d="M12 4l8.500 15h-17zM12 4v15"/></symbol><symbol id="i-range" viewBox="0 0 24 24"><path d="M4 19V9M9.300 19V5M14.700 19v-7M20 19V7"/></symbol></svg>
+<section id="lib" class="page"><div class="pw">
+  <div class="hd"><h1>สูตรฟิล์ม</h1><div class="lang" role="group" aria-label="ภาษา / Language"><button data-l="th" lang="th">ไทย</button><button data-l="en" lang="en">EN</button></div></div>
+  <input id="q" type="search" placeholder="ค้นหา" aria-label="ค้นหาสูตร">
+  <h2>สูตรของฉัน <small id="cnt"></small></h2><p id="note" class="warn" hidden></p>
+  <div id="mine" class="grid"></div>
+  <h2>ฟิล์มพื้นฐาน</h2><div id="stock" class="grid"></div>
+  <p class="hint">โทนทั้งหมดปรับเลียนแบบด้วยมือ ใกล้เคียงแต่ไม่ใช่ข้อมูลสีของ Fujifilm ภาพตัวอย่างถ้วยกาแฟ: Rachel Michetti (CC0)</p>
+</div></section>
+<section id="imp" class="page" hidden><div class="pw">
+  <div class="hd"><h1>นำเข้าสูตร</h1><div class="lang" role="group" aria-label="ภาษา / Language"><button data-l="th" lang="th">ไทย</button><button data-l="en" lang="en">EN</button></div></div>
+  <div id="job" hidden role="status"><span id="jobt"></span><button id="stop">หยุด</button></div>
+  <button id="import" class="ln"><svg class="i" aria-hidden="true"><use href="#i-shot"/></svg><span><b>จากรูปแคปที่มีค่าสูตร</b><small>อ่านตัวหนังสือในรูปให้ เลือกได้หลายรูป</small></span><svg class="i" aria-hidden="true"><use href="#i-go"/></svg></button>
+  <button id="match" class="ln"><svg class="i" aria-hidden="true"><use href="#i-pair"/></svg><span><b>แกะโทนจากรูปตัวอย่าง</b><small>เทียบรูปก่อนและหลังแต่ง</small></span><svg class="i" aria-hidden="true"><use href="#i-go"/></svg></button>
+  <details id="pbox" class="ln">
+    <summary><svg class="i" aria-hidden="true"><use href="#i-text"/></svg><span><b>วางข้อความสูตร</b><small>คัดลอกจากแคปชันหรือเว็บ</small></span></summary><textarea id="ptext" rows="5" aria-label="ข้อความสูตร" placeholder="Film Simulation: Classic Chrome&#10;Highlight: -1"></textarea><button id="pgo" class="go">อ่านสูตร</button></details>
+  <button id="blank" class="ln"><svg class="i" aria-hidden="true"><use href="#i-pen"/></svg><span><b>กรอกเอง</b><small>ตั้งค่าทีละช่อง</small></span><svg class="i" aria-hidden="true"><use href="#i-go"/></svg></button>
+  <h2>สำรองข้อมูล</h2>
+  <button id="backup" class="ln"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg><span><b>สำรองสูตรเป็นไฟล์</b></span><svg class="i" aria-hidden="true"><use href="#i-go"/></svg></button>
+  <button id="restore" class="ln"><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg><span><b>กู้คืนจากไฟล์</b></span><svg class="i" aria-hidden="true"><use href="#i-go"/></svg></button>
+  <p class="hint">รูปและสูตรอยู่ในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลด</p>
+</div></section>
+<nav id="home" aria-label="เมนูหลัก"><button data-v="imp"><svg class="i" aria-hidden="true"><use href="#i-in"/></svg><span>นำเข้า</span></button><button data-v="lib"><svg class="i" aria-hidden="true"><use href="#i-film"/></svg><span>สูตร</span></button><button id="camb"><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg><span>กล้อง</span></button><button data-v="ed"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg><span>แต่งรูป</span></button></nav>
+<div id="ed" hidden>
+<header id="top"><button id="back" class="ib" aria-label="กลับไปหน้าสูตร"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><h1>แต่งรูป</h1><button id="open"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>เพิ่มรูป</span></button><button id="save" class="go">บันทึกรูป</button></header>
 <main>
 <section id="stage" aria-label="ภาพตัวอย่าง">
   <canvas id="view" role="img" aria-label="ภาพที่แต่งแล้ว"></canvas>
-  <div id="strip" hidden aria-label="รูปที่เปิดอยู่"></div>
-  <div id="bar"><span id="now"></span><label id="allw" hidden><input type="checkbox" id="all">แต่งทุกรูปพร้อมกัน</label><button id="cmp" aria-pressed="false">ดูต้นฉบับ</button></div>
+  <div id="multi" hidden><div id="strip" aria-label="รูปที่เปิดอยู่"></div><label id="allw"><input type="checkbox" id="all">แต่งทุกรูป<br>พร้อมกัน</label></div>
+  <div id="bar"><button id="unmod" class="ib" aria-label="คืนค่าเดิมของสูตร" disabled><svg class="i" aria-hidden="true"><use href="#i-reset"/></svg></button><span id="now"></span><button id="keepmod" class="ib" aria-label="บันทึกค่าที่ปรับเป็นสูตร" disabled><svg class="i" aria-hidden="true"><use href="#i-keep"/></svg></button><button id="cmp" class="ib" aria-label="ดูต้นฉบับ" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-cmp"/></svg></button></div>
 </section>
 <section id="panel">
-  <nav role="tablist" id="tabs"><button role="tab" data-t="film">ฟิล์ม</button><button role="tab" data-t="tune">ปรับภาพ</button><button role="tab" data-t="frame">กรอบ</button></nav>
-  <div id="film" class="pane">
-    <button id="import" class="red">นำเข้าสูตรจากรูปแคป</button>
-    <button id="match">แกะโทนจากรูปตัวอย่าง</button>
-    <p class="hint">เลือกได้หลายรูป วางหรือลากรูปมาก็ได้ หรือ <button id="blank" class="link">กรอกเอง</button></p>
-    <details id="pbox"><summary>วางข้อความสูตรแทนรูป</summary><p class="hint">บน iPhone แตะค้างที่ตัวหนังสือในรูปแคป เลือกคัดลอก แล้วมาวางตรงนี้</p><textarea id="ptext" rows="5" aria-label="ข้อความสูตร" placeholder="Film Simulation: Classic Chrome&#10;Highlight: -1"></textarea><button id="pgo">อ่านสูตรจากข้อความ</button></details>
-    <div id="job" hidden role="status"><span id="jobt"></span><button id="stop">หยุด</button></div>
-    <input id="q" type="search" placeholder="ค้นหาชื่อหรือฟิล์ม" aria-label="ค้นหาสูตร">
-    <h2>สูตรของฉัน <small id="cnt"></small></h2><p id="note" class="hint" hidden></p>
-    <div id="mine" class="grid"></div>
-    <div id="info"></div>
-    <div class="row"><button id="backup">สำรองสูตร</button><button id="restore">กู้คืนจากไฟล์</button></div>
-    <h2>ฟิล์มพื้นฐาน</h2><div id="stock" class="grid"></div>
-    <p class="hint">รูปและสูตรอยู่ในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลด โทนทั้งหมดปรับเลียนแบบด้วยมือ ใกล้เคียงแต่ไม่ใช่ข้อมูลสีของ Fujifilm ภาพตัวอย่างถ้วยกาแฟ: Rachel Michetti (CC0)</p>
-  </div>
+  <div id="rec" class="pane"><div id="pickr"></div><div class="row"><button id="more">ดูค่าของสูตรนี้</button><button id="all2">สูตรทั้งหมด</button></div></div>
+  <div id="val" class="pane" hidden><div id="vctl"></div><div id="tiles"></div></div>
   <div id="tune" class="pane" hidden></div>
   <div id="frame" class="pane" hidden></div>
   <form id="edit" class="pane" hidden autocomplete="off"></form>
+  <nav role="tablist" id="tabs"><button role="tab" data-t="rec"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span>สูตร</span></button><button role="tab" data-t="film"><svg class="i" aria-hidden="true"><use href="#i-film"/></svg><span>ฟิล์ม</span></button><button role="tab" data-t="tone"><svg class="i" aria-hidden="true"><use href="#i-tone"/></svg><span>โทน</span></button><button role="tab" data-t="light"><svg class="i" aria-hidden="true"><use href="#i-light"/></svg><span>แสง</span></button><button role="tab" data-t="wb"><svg class="i" aria-hidden="true"><use href="#i-wb"/></svg><span>WB</span></button><button role="tab" data-t="frame"><svg class="i" aria-hidden="true"><use href="#i-frame"/></svg><span>กรอบ</span></button></nav>
 </section>
-</main>
+</main></div>
+<div id="sheet" hidden><div role="dialog" aria-label="รายละเอียดสูตร" tabindex="-1"><button id="shx" class="ib" aria-label="ปิด"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="info"></div></div></div>
 <div id="toast" role="status" hidden><span></span><button></button></div>
 <div id="out" role="dialog" aria-label="บันทึกรูป" hidden><p id="outt"></p><div id="outs"></div><div class="row"><button id="outgo">บันทึก / แชร์</button><button id="outx">ปิด</button></div></div>
 <div id="ex" role="dialog" aria-label="แกะโทนจากรูปตัวอย่าง" hidden><div class="xw">
@@ -62,5 +75,5 @@
 <input id="fNative" type="file" accept="image/*" capture="environment" hidden><input id="fPhoto" type="file" accept="image/*" multiple hidden><input id="fShot" type="file" accept="image/*" multiple hidden>
 <input id="fMatch" type="file" accept="image/*" multiple hidden><input id="fBack" type="file" accept=".json,application/json" hidden>
 <script>addEventListener('error',e=>{if(!e.message)return;const p=document.createElement('p');p.className='warn';p.textContent='แอปขัดข้อง ปิดแล้วเปิดใหม่ ถ้ายังเป็นอยู่ให้แคปข้อความนี้: '+e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno;document.getElementById('stage').prepend(p)})</script>
-<script src="engine.js?v=7"></script><script src="reader.js?v=7"></script><script src="match.js?v=7"></script><script src="app.js?v=7"></script>
+<script src="i18n.js?v=8"></script><script src="engine.js?v=8"></script><script src="reader.js?v=8"></script><script src="match.js?v=8"></script><script src="app.js?v=8"></script>
 </body></html>
