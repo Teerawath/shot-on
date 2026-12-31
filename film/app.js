@@ -104,13 +104,14 @@ async function show(i) {
   try { const im = fit(await decode(p.blob), 1600); if (n !== showN) return; big?.source(im); im.width = 0; } catch { toast(tr('เปิดรูปนี้ไม่ได้')); }
   draw(); thumbs();
 }
-function dropPhoto(i) {
-  const [p] = P.splice(i, 1), at = i; remember(); if (P.length) { if (i <= cur) show(i < cur ? cur - 1 : cur); } strip();
-  toast(tr('เอารูปออกแล้ว'), tr('เลิกทำ'), () => { P.splice(at, 0, p); remember(); show(at); strip(); });
+const addSample = async () => { const r = await fetch('sample.jpg'), b = await r.blob(); if (!P.length) await addPhotos([{ blob: b, sample: true }]); };
+function dropPhoto(i) { // the last one gives way to the sample photo
+  const [p] = P.splice(i, 1), at = i; remember(); if (P.length) { if (i <= cur) show(i < cur ? cur - 1 : cur); strip(); } else addSample().catch(() => {});
+  toast(tr('เอารูปออกแล้ว'), tr('เลิกทำ'), async () => { await adding; P = P.filter(x => !x.sample); P.splice(at, 0, p); remember(); show(at); strip(); });
 }
 const lookOf = p => draft && (S.all || p === P[cur]) ? draft : withMod(p.sel, p.mod);
 function strip() {
-  $('multi').hidden = P.length < 2; $('save').textContent = P.length > 1 ? tr('บันทึก {0} รูป', P.length) : tr('บันทึกรูป');
+  $('multi').hidden = P.length < 2; $('drop1').hidden = P.length !== 1 || !!P[0].sample; $('save').textContent = P.length > 1 ? tr('บันทึก {0} รูป', P.length) : tr('บันทึกรูป');
   $('strip').replaceChildren(...P.map((p, i) => {
     const a = el('button', { type: 'button', className: 't' }, el('canvas', { width: 1, height: 1 })), x = el('button', { type: 'button', className: 'x', textContent: '×' });
     a.setAttribute('aria-label', tr('เลือกรูปที่ ') + (i + 1)); x.setAttribute('aria-label', tr('เอารูปที่ ') + (i + 1) + tr(' ออก')); a.onclick = () => { if (draft) return toast(tr('บันทึกหรือปิดสูตรที่แก้อยู่ก่อน')); show(P.indexOf(p)); }; x.onclick = () => { if (draft) return toast(tr('บันทึกหรือปิดสูตรที่แก้อยู่ก่อน')); dropPhoto(P.indexOf(p)); }; return el('div', {}, a, x); }));
@@ -693,6 +694,11 @@ $('unmod').onclick = () => { const old = targets().map(p => [p, p.mod]), back = 
 $('keepmod').onclick = () => { const r = withMod(S.sel, S.mod); openEdit({ ...r, id: '', shot: '', name: (r.name || r.sim) + ' 2' }); };
 addEventListener('keydown', e => { if (e.key === 'Escape') closeInfo(); });
 for (const b of document.querySelectorAll('.lang button')) { b.setAttribute('aria-pressed', b.dataset.l === LANG); b.onclick = async () => { if (b.dataset.l === LANG || ctl) return; try { localStorage.setItem('film-lang', b.dataset.l); } catch { return; } if (P.some(p => p.key)) await remember(); location.reload(); }; }
+// iOS home-screen quirk: the page is laid out shorter than the screen by the status bar, although it starts under it (top inset > 0)
+const short = () => { const p = document.body.appendChild(el('i')); p.style.cssText = 'position:fixed;visibility:hidden;height:var(--sat)'; const top = p.offsetHeight; p.remove();
+  document.documentElement.classList.toggle('short', !!navigator.standalone && innerHeight > innerWidth && top > 0 && screen.height - innerHeight > 20); };
+short(); addEventListener('resize', short); addEventListener('pageshow', short);
+$('drop1').onclick = () => { if (draft) return toast(tr('บันทึกหรือปิดสูตรที่แก้อยู่ก่อน')); if (P.length) dropPhoto(cur); };
 $('cmp').onclick = () => { showSrc = !showSrc; $('cmp').setAttribute('aria-pressed', showSrc); draw(); };
 for (const [id, fn] of [['stage', openFiles], ['lib', importShots], ['imp', importShots]]) {
   const z = $(id); z.ondragover = e => { e.preventDefault(); z.classList.add('drop'); }; z.ondragleave = e => { if (!z.contains(e.relatedTarget)) z.classList.remove('drop'); };
@@ -711,7 +717,7 @@ if (/^https?:$/.test(location.protocol)) navigator.serviceWorker?.register('sw.j
   const known = new Set(l.map(x => x.key)), all = await idb('readonly', s => s.getAllKeys(IDBKeyRange.bound('ph:', 'ph:~'))) || []; if (P.length) return;
   for (const k of all) if (!known.has(k)) await idb('readwrite', s => s.delete(k));
   if (l.length) await addPhotos(l);
-  if (!P.length) { const r = await fetch('sample.jpg'); if (!P.length) await addPhotos([{ blob: await r.blob(), sample: true }]); }
+  if (!P.length) await addSample();
 })().catch(() => {});
 Promise.all(['500 20px Inter', '700 20px Inter', '500 20px Anuphan', '600 20px Anuphan', '700 20px Anuphan'].map(f => document.fonts.load(f, 'aก'))).then(draw).catch(() => {});
 }

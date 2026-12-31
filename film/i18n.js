@@ -2,6 +2,7 @@
 'use strict';
 const LANG = (() => { try { return localStorage.getItem('film-lang') === 'en' ? 'en' : 'th'; } catch { return 'th'; } })();
 const EN = {
+  "เอารูปนี้ออก": "Remove this photo",
   "เส้นโค้ง": "Curves",
   "แยกสี": "Colours",
   "ปรับเอง": "Custom",
