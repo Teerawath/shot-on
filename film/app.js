@@ -85,7 +85,7 @@ function addPhotos(items) {
     for (const [i, it] of items.entries()) {
       if (items.length > 1) $('now').textContent = tr('กำลังเปิดรูป {0} จาก {1}…', i + 1, items.length);
       try {
-        const sm = fit(await decode(it.blob), 220), exif = await it.blob.slice(0, 262144).arrayBuffer().then(readExif).catch(() => ({}));
+        const sm = fit(await decode(it.blob), 400), exif = await it.blob.slice(0, 262144).arrayBuffer().then(readExif).catch(() => ({}));
         if (!it.sample) P = P.filter(p => !p.sample);
         const key = it.sample ? '' : it.key || 'ph:' + Date.now() + '-' + pid; if (key && !it.key) await putIdb(key, await pack(it.blob)).catch(() => {});
         P.push({ id: ++pid, key, blob: it.blob, name: it.name || it.blob.name || 'photo', sm, exif, sample: !!it.sample, sel: S.sel, mod: S.mod || null, strength: S.strength, ev: S.all ? S.ev : 0, warm: S.all ? S.warm : 0, tint: S.all ? S.tint : 0, ...it.set });
@@ -104,7 +104,7 @@ async function show(i) {
   try { const im = fit(await decode(p.blob), 1600); if (n !== showN) return; big?.source(im); im.width = 0; } catch { toast(tr('เปิดรูปนี้ไม่ได้')); }
   draw(); thumbs();
 }
-const addSample = async () => { const r = await fetch('sample.jpg'), b = await r.blob(); if (!P.length) await addPhotos([{ blob: b, sample: true }]); };
+const addSample = async () => { const b = await sampleBlob(); if (!P.length) await addPhotos([{ blob: b, sample: true }]); };
 function dropPhoto(i) { // the last one gives way to the sample photo
   const [p] = P.splice(i, 1), at = i; remember(); if (P.length) { if (i <= cur) show(i < cur ? cur - 1 : cur); strip(); } else addSample().catch(() => {});
   toast(tr('เอารูปออกแล้ว'), tr('เลิกทำ'), async () => { await adding; P = P.filter(x => !x.sample); P.splice(at, 0, p); remember(); show(at); strip(); });
@@ -141,9 +141,14 @@ function paint() {
   $('now').textContent = (P.length > 1 ? `${cur + 1}/${P.length}  ` : '') + (showSrc ? tr('ต้นฉบับ') : r.name || tr('สูตรใหม่')); const m = !draft && !!S.mod; $('unmod').disabled = $('keepmod').disabled = !m; $('keepmod').classList.toggle('on', m);
 }
 let job = 0;
+// The library always shows the sample photo, so films can be compared on the same picture; the editor's picker shows the open photo.
+let demo = null;
+const sampleBlob = () => fetch('sample.jpg').then(r => { if (!r.ok) throw 0; return r.blob(); });
+sampleBlob().then(decode).then(i => { demo = fit(i, 600); if (S.view === 'lib') thumbs(); }).catch(() => {});
 function thumbs() {
-  if (!small || !P[cur]) return; const me = ++job, list = [...document.querySelectorAll('.card')].filter(c => c.offsetParent);
-  const step = () => { if (me !== job || !P[cur]) return; small.source(P[cur].sm); const t = performance.now();
+  const src = () => S.view === 'lib' ? demo || P[cur]?.sm : P[cur]?.sm;
+  if (!small || !src()) return; const me = ++job, list = [...document.querySelectorAll('.card')].filter(c => c.offsetParent);
+  const step = () => { if (me !== job || !src()) return; small.source(src()); const t = performance.now();
     while (list.length && performance.now() - t < 14) { const c = list.shift(), r = byId(c.dataset.id); if (!r) continue;
       const v = c.querySelector('canvas'), s = small.draw({ ...r, grain: 'Off' }, lutFor(r, 17)); v.width = s.width; v.height = s.height; v.getContext('2d').drawImage(s, 0, 0); }
     if (list.length) setTimeout(step, 0); };
