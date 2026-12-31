@@ -50,6 +50,13 @@ const Film = (() => {
     return [[/bleach|bypass/, 'ETERNA Bleach Bypass'], [/eterna|cinema/, 'ETERNA / Cinema'], [/nostalgic/, 'Nostalgic Neg.'], [/classicneg/, 'Classic Neg.'], [/classicchrome|chrome/, 'Classic Chrome'], [/reala/, 'REALA ACE'], [/pro.*hi/, 'PRO Neg. Hi'], [/pro.*(std|standard)|proneg/, 'PRO Neg. Std'], [/velvia|vivid/, 'Velvia / Vivid'], [/astia|soft/, 'ASTIA / Soft'], [/sepia/, 'Sepia'], [/provia|standard/, 'PROVIA / Standard']].find(([r]) => r.test(k))?.[1] || null;
   }
   // Any object (AI answer, stored row) -> a complete, in-range recipe
+  // curve: heights (0-255) at 5 even steps for all channels, then red, green, blue. mix: hue, saturation, lightness (-100..100) per hue band.
+  const LINE = [0, 64, 128, 191, 255], flat = l => l.every((v, i) => v === LINE[i % 5]);
+  function spline(y) { // smooth line through the 5 points that never overshoots them
+    const d = [0, 1, 2, 3].map(i => y[i + 1] - y[i]), m = [d[0], 0, 0, 0, d[3]];
+    for (let i = 1; i < 4; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]);
+    return x => { x = clip(x) * 4; const i = Math.min(3, Math.floor(x)), t = x - i, u = 1 - t; return y[i] * (1 + 2 * t) * u * u + m[i] * t * u * u + y[i + 1] * t * t * (3 - 2 * t) - m[i + 1] * t * t * u; };
+  }
   function norm(o) {
     const r = { ...BASE }; o = o && typeof o === 'object' ? o : {};
     for (const k of ['name', 'iso', 'ev', 'notes']) if (o[k] != null) r[k] = String(o[k]).slice(0, k === 'notes' ? 600 : 80);
@@ -59,6 +66,9 @@ const Film = (() => {
     }
     for (const k in ENUM) if (k !== 'sim') { const m = ENUM[k].find(x => key(x) === key(o[k] ?? '')); if (m) r[k] = m; }
     if (Array.isArray(o.fix) && o.fix.length === 24 && o.fix.every(Number.isFinite) && o.fix.some(Boolean)) r.fix = o.fix.map((v, i) => Math.max(-FIXMAX[i % 3], Math.min(FIXMAX[i % 3], v)));
+    const ints = (l, n, lo, hi) => Array.isArray(l) && l.length === n && l.every(Number.isFinite) ? l.map(v => Math.max(lo, Math.min(hi, Math.round(v)))) : null;
+    const cv = ints(o.curve, 20, 0, 255), mx = ints(o.mix, 24, -100, 100);
+    if (cv && !flat(cv)) r.curve = cv; if (mx?.some(Boolean)) r.mix = mx;
     r.sim = simOf(o.sim ?? '') || BASE.sim;
     return r;
   }
@@ -126,8 +136,9 @@ const Film = (() => {
       let i = 7; for (let q = 0; q < 8; q++) if (H < bands[q][0]) { i = (q + 7) % 8; break; }
       const A = bands[i], Z = bands[(i + 1) % 8], span = (Z[0] - A[0] + 360) % 360, u = smooth(0, 1, ((H - A[0] + 360) % 360) / span);
       const mx = q => A[q] + (Z[q] - A[q]) * u, chroma = smooth(.01, .12, C);
-      H += mx(1) * chroma; L += mx(3) * chroma;
-      C *= satR * (1 + (mx(2) - 1) * chroma);
+      const mq = q => r.mix ? (r.mix[i * 3 + q] + (r.mix[(i + 1) % 8 * 3 + q] - r.mix[i * 3 + q]) * u) / 100 : 0;
+      H += (mx(1) + mq(0) * 30) * chroma; L += (mx(3) + mq(2) * .15) * chroma;
+      C *= satR * (1 + (mx(2) * (1 + mq(1)) - 1) * chroma);
       const dens = smooth(.08, .24, C);
       if (cce) L -= cce * .022 * dens;                            // Color Chrome: deeper saturated colour
       if (ccb) { const d = Math.abs(((H - 250 + 540) % 360) - 180), bl = Math.max(0, 1 - d / 58); L -= ccb * .03 * bl * smooth(.02, .13, C); C *= 1 + ccb * .03 * bl; }
@@ -145,6 +156,10 @@ const Film = (() => {
     };
     if (pts) for (let i = 0; i < pts.length; i += 3) px(pts[i], pts[i + 1], pts[i + 2]);
     else for (let bi = 0; bi < n; bi++) for (let gi = 0; gi < n; gi++) for (let ri = 0; ri < n; ri++) px(ri / (n - 1), gi / (n - 1), bi / (n - 1));
+    if (r.curve) {
+      const all = spline(r.curve.slice(0, 5)), ch = [1, 2, 3].map(c => spline(r.curve.slice(c * 5, c * 5 + 5)));
+      for (let i = 0; i < out.length; i++) if (i % 4 < 3) out[i] = clip(ch[i % 4](all(out[i]) / 255) / 255);
+    }
     return { n, data: out };
   }
   const clip = v => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -232,5 +247,5 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, 3); return this.canvas;
     }
   }
-  return { simOf, FIXMAX, SIMS, NUM, ENUM, BASE, norm, isMono, lut, toLab: (r, g, b) => toLab(lin(r), lin(g), lin(b)), unLab: (L, a, b) => fromLab(L, a, b).map(v => enc(clip(v))), Renderer };
+  return { LINE, flat, spline, BANDS, simOf, FIXMAX, SIMS, NUM, ENUM, BASE, norm, isMono, lut, toLab: (r, g, b) => toLab(lin(r), lin(g), lin(b)), unLab: (L, a, b) => fromLab(L, a, b).map(v => enc(clip(v))), Renderer };
 })();

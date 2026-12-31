@@ -99,7 +99,7 @@ function addPhotos(items) {
 }
 async function show(i) {
   cur = Math.max(0, Math.min(i, P.length - 1)); const p = P[cur], n = ++showN; if (!p) return;
-  Object.assign(S, setOf(p)); keep(); photoExif = p.exif; tune(); marks(); if (S.tab === 'frame') frame(); stripMarks();
+  Object.assign(S, setOf(p)); keep(); photoExif = p.exif; vals(true); tune(); marks(); if (S.tab === 'frame') frame(); stripMarks();
   if ($('camin')) $('camin').placeholder = camName() || tr('เช่น FUJIFILM X100VI');
   try { const im = fit(await decode(p.blob), 1600); if (n !== showN) return; big?.source(im); im.width = 0; } catch { toast(tr('เปิดรูปนี้ไม่ได้')); }
   draw(); thumbs();
@@ -127,7 +127,7 @@ function stripDraw() { // small previews of every open photo, after the main pic
 // ---------- render ----------
 const lutMemo = new Map();
 function lutFor(r, n, adj) {
-  const k = JSON.stringify([n, adj || 0, r.sim, r.exp, r.fix, r.wb, r.kelvin, r.wbR, r.wbB, r.dr, r.drp, r.highlight, r.shadow, r.color, r.cce, r.ccb, r.monoWC, r.monoMG]);
+  const k = JSON.stringify([n, adj || 0, r.sim, r.exp, r.fix, r.wb, r.kelvin, r.wbR, r.wbB, r.dr, r.drp, r.highlight, r.shadow, r.color, r.cce, r.ccb, r.monoWC, r.monoMG, r.curve, r.mix]);
   if (!lutMemo.has(k)) { if (lutMemo.size > 120) lutMemo.delete(lutMemo.keys().next().value); lutMemo.set(k, Film.lut(r, n, adj)); }
   return lutMemo.get(k);
 }
@@ -157,7 +157,7 @@ function rows(r) {
   const m = Film.isMono(r);
   return [['Film', r.sim], r.exp && [tr('แสงของสูตร'), third(r.exp) + ' EV'], ['White balance', wbText(r)], ['Dynamic range', r.dr], r.drp !== 'Off' && ['DR priority', r.drp], ['Highlight', sg(r.highlight)], ['Shadow', sg(r.shadow)],
     m ? (r.monoWC || r.monoMG) && ['Mono WC / MG', sg(r.monoWC) + ' / ' + sg(r.monoMG)] : ['Color', sg(r.color)],
-    ['Sharpness', sg(r.sharpness)], ['Noise red.', sg(r.nr)], ['Clarity', sg(r.clarity)], ['Grain', r.grain === 'Off' ? 'Off' : r.grain + ', ' + r.grainSize], ['Color Chrome', r.cce], ['FX Blue', r.ccb], r.iso && ['ISO', r.iso], r.ev && ['Exposure', r.ev], r.fix && [tr('สีละเอียด'), tr('จากรูปตัวอย่าง')]].filter(Boolean);
+    ['Sharpness', sg(r.sharpness)], ['Noise red.', sg(r.nr)], ['Clarity', sg(r.clarity)], ['Grain', r.grain === 'Off' ? 'Off' : r.grain + ', ' + r.grainSize], ['Color Chrome', r.cce], ['FX Blue', r.ccb], r.iso && ['ISO', r.iso], r.ev && ['Exposure', r.ev], r.fix && [tr('สีละเอียด'), tr('จากรูปตัวอย่าง')], r.curve && [tr('เส้นโค้ง'), tr('ปรับเอง')], r.mix && [tr('แยกสี'), tr('ปรับเอง')]].filter(Boolean);
 }
 const FONT = 'Inter,Anuphan,system-ui,sans-serif';
 function compose(cv, img, r, ex) {
@@ -312,7 +312,8 @@ function openEdit(r, m = null) {
   const kel = num('kelvin'), mono = two(num('monoWC'), num('monoMG')), colr = num('color'), gs = pick('grainSize');
   const vis = () => { kel.hidden = draft.wb !== 'Kelvin'; const mo = Film.isMono(draft); mono.hidden = !mo; colr.hidden = mo; gs.hidden = draft.grain === 'Off'; };
   const fx = el('input', { type: 'checkbox', checked: !!draft.fix }), fix0 = draft.fix; fx.onchange = () => set('fix', fx.checked ? fix0 : null);
-  f.append(text('name'), repL, ...(fix0 ? [el('label', { className: 'chk' }, fx, tr('ใช้สีละเอียดจากรูปตัวอย่าง (มีผลเฉพาะในแอปนี้)'))] : []), pick('sim'), num('exp'), pick('wb'), kel, two(num('wbR'), num('wbB')), two(pick('dr'), pick('drp')), two(num('highlight'), num('shadow')), colr, mono, two(num('sharpness'), num('nr')), num('clarity'), two(pick('grain'), gs), two(pick('cce'), pick('ccb')), two(text('iso'), text('ev')), text('notes', 'textarea'),
+  const own = { curve: draft.curve, mix: draft.mix }, ox = el('input', { type: 'checkbox', checked: true }); ox.onchange = () => { Object.assign(draft, ox.checked ? own : { curve: null, mix: null }); draw(); };
+  f.append(text('name'), repL, ...(own.curve || own.mix ? [el('label', { className: 'chk' }, ox, tr('ใช้เส้นโค้งและแยกสี (มีผลเฉพาะในแอปนี้)'))] : []), ...(fix0 ? [el('label', { className: 'chk' }, fx, tr('ใช้สีละเอียดจากรูปตัวอย่าง (มีผลเฉพาะในแอปนี้)'))] : []), pick('sim'), num('exp'), pick('wb'), kel, two(num('wbR'), num('wbB')), two(pick('dr'), pick('drp')), two(num('highlight'), num('shadow')), colr, mono, two(num('sharpness'), num('nr')), num('clarity'), two(pick('grain'), gs), two(pick('cce'), pick('ccb')), two(text('iso'), text('ev')), text('notes', 'textarea'),
     el('div', { className: 'row' }, btn(m ? (queue.length ? tr('ข้ามสูตรนี้') : tr('ไม่บันทึก')) : tr('ยกเลิก'), () => { drop(); next(); }), el('button', { type: 'submit', className: 'go', textContent: tr('บันทึกสูตร') })));
   const drop = () => { if (m?.url) URL.revokeObjectURL(m.url); };
   vis(); same();
@@ -323,13 +324,14 @@ function openEdit(r, m = null) {
     if (shot) { const packed = await pack(shot); await idb('readwrite', s => s.put(packed, 'shot:' + r.id)); const now = mine.find(x => x.id === r.id); if (now) { put({ ...now, shot: r.id }); } }
     navigator.storage?.persist?.().catch(() => {});
   };
-  for (const p of ['rec', 'val', 'tune', 'frame']) $(p).hidden = true; $('tabs').hidden = true; $('top').hidden = true; f.hidden = false; f.scrollTop = 0; draw();
+  for (const p of PANES) $(p).hidden = true; $('tabs').hidden = true; $('top').hidden = true; f.hidden = false; f.scrollTop = 0; draw();
 }
 function closeEdit() { draft = null; meta = null; $('edit').hidden = true; $('edit').replaceChildren(); $('tabs').hidden = $('top').hidden = false; tab(S.tab); go(editFrom); draw(); }
 
 // ---------- tabs ----------
-const PANE = { rec: 'rec', film: 'val', tone: 'val', wb: 'val', light: 'tune', frame: 'frame' };
-function tab(t) { S.tab = PANE[t] ? t : 'rec'; keep(); if (draft) return; for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.t === S.tab); for (const p of ['rec', 'val', 'tune', 'frame']) $(p).hidden = PANE[S.tab] !== p; $('val').scrollTop = 0; vals(true); if (S.tab === 'frame') frame(); if (S.tab === 'rec') { marks(); thumbs(); } }
+const PANE = { rec: 'rec', film: 'val', tone: 'val', wb: 'val', curve: 'curve', mix: 'mix', light: 'tune', frame: 'frame' };
+const PANES = [...new Set(Object.values(PANE))];
+function tab(t) { S.tab = PANE[t] ? t : 'rec'; keep(); if (draft) return; for (const b of $('tabs').children) { const on = b.dataset.t === S.tab; b.setAttribute('aria-selected', on); if (on) $('tabs').scrollTo({ left: b.offsetLeft - ($('tabs').clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } for (const p of PANES) $(p).hidden = PANE[S.tab] !== p; $('val').scrollTop = 0; vals(true); if (S.tab === 'frame') frame(); if (S.tab === 'rec') { marks(); thumbs(); } }
 // Recipe values as tiles. Changes go to the open photo (its mod), never to the stored recipe.
 const TILES = { film: ['sim', 'grain', 'grainSize', 'cce', 'ccb', 'clarity', 'sharpness', 'nr'], tone: ['exp', 'highlight', 'shadow', 'color', 'monoWC', 'monoMG', 'dr', 'drp'], wb: ['wb', 'kelvin', 'wbR', 'wbB'] };
 const TICON = { sim: 'film', grain: 'grain', grainSize: 'size', cce: 'layer', ccb: 'drop', clarity: 'sharp', sharpness: 'sharp', nr: 'grain', exp: 'light', highlight: 'hi', shadow: 'lo', color: 'drop', monoWC: 'drop', monoMG: 'drop', dr: 'range', drp: 'range', wb: 'wb', kelvin: 'wb', wbR: 'drop', wbB: 'drop' };
@@ -341,7 +343,7 @@ function modSet(k, v) {
   }
   if (P[cur]) { S.sel = P[cur].sel; S.mod = P[cur].mod; } keep(); vals(); draw();
 }
-const same3 = (a, b) => typeof a === 'number' ? Math.abs(a - b) < .01 : a === b;
+const same3 = (a, b) => typeof a === 'number' ? Math.abs(a - b) < .01 : JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 function control(box, k, r, set) { // slider with steps for numbers, a row of choices for the rest
   const n = Film.NUM[k]; box.classList.add('ctl');
   if (n) {
@@ -351,7 +353,46 @@ function control(box, k, r, set) { // slider with steps for numbers, a row of ch
   } else box.replaceChildren(...Film.ENUM[k].map(v => { const b = btn(v, () => { set(k, v); for (const x of box.children) x.setAttribute('aria-pressed', x === b); }); b.setAttribute('aria-pressed', v === r[k]); return b; }));
   const on = box.querySelector('[aria-pressed=true]'); box.scrollLeft = on ? on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2 : 0;
 }
+// Tone curves: 5 points per channel that move up and down, as in the camera-app style editors.
+let chOn = 0, ptOn = 2;
+const CHN = [tr('รวมทุกสี'), tr('แดง'), tr('เขียว'), tr('น้ำเงิน')], CHC = ['#f4f3f0', '#ff4b45', '#3fcf5f', '#5b8cff'];
+const curveOn = () => withMod(S.sel, S.mod).curve || [0, 1, 2, 3].flatMap(() => Film.LINE);
+function setPt(i, v) { const l = [...curveOn()]; l[chOn * 5 + i] = Math.max(0, Math.min(255, Math.round(v))); ptOn = i; modSet('curve', Film.flat(l) ? null : l); }
+function curves() {
+  const box = $('curve');
+  if (!box.firstChild) {
+    const g = el('div', { id: 'graph' }), chs = el('div', { id: 'chs', role: 'group' }, ...CHN.map((n, c) => { const b = btn('', () => { chOn = c; curves(); }); b.setAttribute('aria-label', n); b.style.setProperty('--c', c ? CHC[c] : 'conic-gradient(#ff4b45,#ffd54a,#3fcf5f,#4fd0e0,#5b8cff,#d76be0,#ff4b45)'); return b; }));
+    g.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="gr" d="M0 0H100V100H0ZM25 0V100M50 0V100M75 0V100M0 25H100M0 50H100M0 75H100M0 100L100 0"/><path class="ln"/></svg>';
+    for (let i = 0; i < 5; i++) { const d = el('div', { className: 'pt', tabIndex: 0 }); d.setAttribute('role', 'slider'); d.setAttribute('aria-valuemin', 0); d.setAttribute('aria-valuemax', 255); d.setAttribute('aria-label', tr('จุดที่ {0} จาก 5', i + 1)); d.style.left = i * 25 + '%'; d.onfocus = () => { if (ptOn !== i) { ptOn = i; curves(); } };
+      d.onkeydown = e => { const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if (s) { e.preventDefault(); setPt(i, curveOn()[chOn * 5 + i] + s); } }; g.append(d); }
+    let drag = null;
+    g.onpointerdown = e => { if (drag || e.button) return; const q = g.getBoundingClientRect(), i = Math.max(0, Math.min(4, Math.round((e.clientX - q.left) / q.width * 4))); e.preventDefault(); g.setPointerCapture(e.pointerId); drag = { id: e.pointerId, i, y: e.clientY, v: curveOn()[chOn * 5 + i], h: q.height }; ptOn = i; curves(); };
+    g.onpointermove = e => { if (drag?.id === e.pointerId) setPt(drag.i, drag.v + (drag.y - e.clientY) / drag.h * 255); };
+    g.onpointerup = g.onpointercancel = g.onlostpointercapture = e => { if (drag?.id === e.pointerId) drag = null; };
+    box.append(el('div', { id: 'cvrow' }, chs, el('div', { id: 'gwrap' }, g)), el('div', { id: 'cvfoot' }, el('output', { id: 'cvsay' }), btn(tr('คืนค่าเส้นโค้ง'), () => modSet('curve', null))));
+  }
+  const l = curveOn(), y = l.slice(chOn * 5, chOn * 5 + 5), f = Film.spline(y), ln = box.querySelector('.ln'); let d = ''; for (let i = 0; i <= 64; i++) d += `${i ? 'L' : 'M'}${(i / .64).toFixed(2)} ${(100 - f(i / 64) / 2.55).toFixed(2)}`;
+  ln.setAttribute('d', d); ln.style.stroke = CHC[chOn];
+  [...box.querySelectorAll('.pt')].forEach((p, i) => { p.style.top = 100 - y[i] / 2.55 + '%'; p.setAttribute('aria-valuenow', y[i]); p.classList.toggle('on', i === ptOn); });
+  [...$('chs').children].forEach((b, c) => { b.setAttribute('aria-pressed', c === chOn); b.classList.toggle('mod', !Film.flat(l.slice(c * 5, c * 5 + 5))); });
+  const dv = y[ptOn] - Film.LINE[ptOn]; $('cvsay').textContent = `${CHN[chOn]}  ${sg(dv)}`; box.querySelector('#cvfoot button').disabled = Film.flat(l);
+}
+// Colour mix: hue, saturation and lightness for one colour family at a time.
+let mixOn = 0;
+const MIXN = [tr('แดง'), tr('ส้ม'), tr('เหลือง'), tr('เขียว'), tr('ฟ้า'), tr('น้ำเงิน'), tr('ม่วง'), tr('ชมพู')], MIXC = Film.BANDS.map(([, h]) => `rgb(${Film.unLab(.7, .15 * Math.cos(h * Math.PI / 180), .15 * Math.sin(h * Math.PI / 180)).map(v => Math.round(v * 255))})`);
+const mixVal = () => withMod(S.sel, S.mod).mix || Array(24).fill(0);
+function mixer(fresh) {
+  const box = $('mix'), r = withMod(S.sel, S.mod), l = mixVal();
+  if (Film.isMono(r)) { box.replaceChildren(el('p', { className: 'hint', textContent: tr('ฟิล์มขาวดำไม่มีสีให้แยกปรับ เลือกฟิล์มสีก่อน') })); return; }
+  if (fresh || !$('hues')) {
+    const row = el('div', { id: 'hues', role: 'group' }, ...MIXN.map((n, i) => { const b = btn('', () => { mixOn = i; mixer(true); $('hues').children[i].focus(); }); b.setAttribute('aria-label', n); b.style.setProperty('--c', MIXC[i]); b.setAttribute('aria-pressed', i === mixOn); return b; }));
+    const s = (q, n) => slider('m-' + q, `${n} (${MIXN[mixOn]})`, [-100, 100, 1], l[mixOn * 3 + q], v => { const m = [...mixVal()]; m[mixOn * 3 + q] = v; modSet('mix', m.some(Boolean) ? m : null); });
+    box.replaceChildren(row, s(0, tr('เฉดสี')), s(1, tr('ความอิ่มสี')), s(2, tr('ความสว่างสี')), btn(tr('คืนค่าทุกสี'), () => { modSet('mix', null); mixer(true); }));
+  }
+  [...$('hues').children].forEach((b, i) => b.classList.toggle('mod', l.slice(i * 3, i * 3 + 3).some(Boolean))); box.lastChild.disabled = !l.some(Boolean);
+}
 function vals(fresh) {
+  if (!draft && S.tab === 'curve') return curves(); if (!draft && S.tab === 'mix') return mixer(fresh);
   const l = TILES[S.tab]; if (!l || draft) return; const r = withMod(S.sel, S.mod), stock = r.id.startsWith('stock:'), has = k => k === 'sim' || adjHas(k, r), box = $('tiles');
   let k0 = tileOn[S.tab]; if (!has(k0)) { k0 = tileOn[S.tab] = l.find(has); fresh = true; }
   if (box.dataset.t !== S.tab) { box.dataset.t = S.tab; fresh = true; box.replaceChildren(...l.map(k => { const b = btn('', () => { tileOn[S.tab] = k; vals(true); }); b.dataset.k = k; b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${TICON[k]}"/></svg>`; b.append(el('div', {}, el('span', { textContent: ADJ[k] }), el('b'))); return b; })); }
