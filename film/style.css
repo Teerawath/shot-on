@@ -103,7 +103,6 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--ink)}input[
 #cadj #akeys button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:66px;padding:3px 10px;border-radius:10px;font-size:12px;line-height:1.300;white-space:nowrap}#cadj #akeys button[hidden]{display:none}#akeys b{font-size:14px;font-variant-numeric:tabular-nums}#akeys .mod b{color:#ffd60a}#akeys [aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffd60a}
 #actl{align-items:center;min-height:44px}#actl input{flex:1;min-width:0;height:44px;accent-color:#ffd60a}#cadj #actl [aria-pressed=true]{background:#ffd60a;color:#000}
 #aname label{margin:0;font-size:14px}#aname input{font-size:16px;background:#ffffff1f;color:#fff;border-color:#ffffff40;-webkit-user-select:text;user-select:text}#aname .ar button{flex:1}
-body:has(#cam:not([hidden])) #toast{bottom:auto;top:calc(66px + env(safe-area-inset-top,0px))}
 #cadj #actl:has(input) button{width:48px;padding:0;font-size:20px}
 .chk{display:flex;align-items:center}.chk input{flex:none}
 #ex{position:fixed;inset:0;z-index:6;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}#ex[hidden]{display:none}.xw{max-width:760px;margin:0 auto}
@@ -128,3 +127,9 @@ body:has(#ed:not([hidden])) #toast{bottom:calc(76px + env(safe-area-inset-bottom
 #cvfoot{display:flex;align-items:center;justify-content:space-between;gap:12px}#cvsay{font-size:14px;color:var(--mut);white-space:pre;font-variant-numeric:tabular-nums}
 #hues{display:flex;justify-content:space-between;margin:-4px 0 0}#hues button{flex:0 1 44px;min-width:0}#mix .sl{margin-bottom:4px}#mix .sl:last-of-type{margin-bottom:12px}
 @media(min-width:821px){#graph{height:240px}#chs{justify-content:space-around}}
+/* Where the message sits: last matching rule wins. Always set both top and bottom, or it stretches between them. */
+#toast{height:fit-content}
+body:has(#cam:not([hidden])) #toast{top:calc(66px + env(safe-area-inset-top,0px));bottom:auto}
+body:has(#roll:not([hidden])) #toast{top:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+/* Opened from the iPhone home screen, inset:0 can stop short of the bottom edge by the height of the status bar */
+@media(display-mode:standalone){body,#cam,#roll,#out,#ex,#sheet{bottom:auto;height:100vh}}
