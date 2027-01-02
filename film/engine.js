@@ -177,26 +177,33 @@ in vec2 p;out vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p.x,p.y,0.,1.);}`;
   const FS = `#version 300 es
 precision highp float;precision highp sampler3D;
 in vec2 v;out vec4 o;
-uniform sampler2D img;uniform sampler3D lut;
+uniform sampler2D img,mask;uniform sampler3D lut;uniform vec2 fl;
 uniform vec2 size;uniform float n,mixv,sharp,nr,clar,grain,gsize,bw;
 const vec3 W=vec3(.2126,.7152,.0722);
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// Flash: fl.x = flash power (1 = normal; the mask's green channel holds how many stops each part needs), fl.y = how far the rest falls into the dark. The subject's shadows open up most; the rest gets darker, steeper and cooler.
+vec3 shot(vec2 uv,float lod){
+ vec3 c=lod>0.?textureLod(img,uv,lod).rgb:texture(img,uv).rgb;if(fl.x==0.)return c;
+ vec2 k=texture(mask,uv).rg;c=pow(c,vec3(2.2));float y=max(dot(c,W),1e-4),e=k.g*4.*fl.x,g=exp2(e);
+ float a=g/(1.+(g-1.)*y);vec3 near=a*mix(vec3(1),vec3(1.17,.97,.82),min(1.,e/3.5)*(1.-smoothstep(.12,.5,a*y)));
+ vec3 far=pow(y,fl.y)*mix(vec3(1),vec3(.93,1.,1.09),min(1.,fl.y));
+ return pow(clamp(c*exp2(mix(log2(far),log2(near),k.r)),0.,1.),vec3(1./2.2));}
 void main(){
- vec2 uv=vec2(v.x,1.-v.y);vec3 c=texture(img,uv).rgb,src=c;float lg=max(size.x,size.y);
+ vec2 uv=vec2(v.x,1.-v.y);vec3 c=shot(uv,0.),src=c;float lg=max(size.x,size.y);
  vec2 px=max(1.,lg/3000.)/size;
  if(sharp!=0.||nr>0.){
   vec3 avg=vec3(0),bil=c;float wb=1.;
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){if(x==0&&y==0)continue;
-   vec3 s=texture(img,uv+vec2(x,y)*px).rgb;avg+=s/8.;float w=exp(-dot(s-c,s-c)*180.);bil+=s*w;wb+=w;}
+   vec3 s=shot(uv+vec2(x,y)*px,0.);avg+=s/8.;float w=exp(-dot(s-c,s-c)*180.);bil+=s*w;wb+=w;}
   c=mix(c,bil/wb,clamp(nr*.2,0.,.8));
   float d=dot(src-avg,W);
   c+=sharp>0.?vec3(clamp(d*sharp*.24,-.09,.09)):(avg-src)*(-sharp)*.17;
  }
  if(clar!=0.){
   float lod=max(0.,log2(lg/260.)),m=0.;vec2 r=exp2(lod)/size;
-  for(int i=0;i<16;i++){float a=float(i)*2.39996,q=sqrt((float(i)+.5)/16.)*2.6;m+=dot(textureLod(img,uv+vec2(cos(a),sin(a))*q*r,lod).rgb,W)/16.;}
+  for(int i=0;i<16;i++){float a=float(i)*2.39996,q=sqrt((float(i)+.5)/16.)*2.6;m+=dot(shot(uv+vec2(cos(a),sin(a))*q*r,lod),W)/16.;}
   float y=dot(c,W);c+=(y-m)*clar*.075*(4.*y*(1.-y)*.8+.2);
  }
  c=clamp(c,0.,1.);
@@ -222,11 +229,16 @@ void main(){
       const p = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
       this.u = new Proxy({}, { get: (o, k) => o[k] ??= gl.getUniformLocation(pr, k) });
       this.img = gl.createTexture(); this.lt = gl.createTexture();
-      gl.uniform1i(this.u.img, 0); gl.uniform1i(this.u.lut, 1);
+      gl.uniform1i(this.u.img, 0); gl.uniform1i(this.u.lut, 1); gl.uniform1i(this.u.mask, 2); this.mt = gl.createTexture(); this.fl = null;
       this.max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     }
+    flash(f) { // { mask, up, down } or null; source() clears it
+      this.fl = f; if (!f || this.lastMask === f.mask) return; const gl = this.gl; this.lastMask = f.mask;
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.mt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, f.mask);
+      for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+    }
     source(cv) {
-      const gl = this.gl; this.w = cv.width; this.h = cv.height;
+      const gl = this.gl; this.fl = null; this.w = cv.width; this.h = cv.height;
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.img);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D);
       for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
@@ -241,7 +253,7 @@ void main(){
         for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, x);
       }
       const s = SIMS[r.sim];
-      gl.uniform2f(u.size, this.w, this.h); gl.uniform1f(u.n, L.n); gl.uniform1f(u.mixv, mix);
+      gl.uniform2f(u.size, this.w, this.h); gl.uniform1f(u.n, L.n); gl.uniform1f(u.mixv, mix); gl.uniform2f(u.fl, this.fl ? this.fl.up : 0, this.fl ? this.fl.down : 0);
       gl.uniform1f(u.sharp, r.sharpness); gl.uniform1f(u.nr, Math.max(0, r.nr)); gl.uniform1f(u.clar, r.clarity);
       gl.uniform1f(u.grain, [0, .11, .19][LV[r.grain]] + (s.grain || 0) * .1); gl.uniform1f(u.gsize, r.grainSize === 'Large' ? 1.75 : 1.05); gl.uniform1f(u.bw, s.mono ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3); return this.canvas;

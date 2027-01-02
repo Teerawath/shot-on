@@ -20,7 +20,7 @@ let P = [], cur = 0, pid = 0;
 const targets = () => S.all ? P : P[cur] ? [P[cur]] : [];
 function wear(id) { S.sel = id; S.mod = null; for (const p of targets()) { p.sel = id; p.mod = null; } keep(); }
 // mod: recipe values changed at the moment of shooting, on top of the stored recipe
-const setOf = p => ({ sel: p.sel, mod: p.mod || null, strength: p.strength, ev: p.ev, warm: p.warm, tint: p.tint });
+const setOf = p => ({ sel: p.sel, mod: p.mod || null, strength: p.strength, ev: p.ev, warm: p.warm, tint: p.tint, flash: p.flash || 0, fbg: p.fbg ?? 70 });
 const byId = id => mine.find(r => r.id === id) || STOCK.find(r => r.id === id);
 const withMod = (id, m) => { const b = byId(id) || STOCK[0]; return m ? { ...b, ...m } : b; };
 const current = () => draft || withMod(S.sel, S.mod);
@@ -88,7 +88,7 @@ function addPhotos(items) {
         const sm = fit(await decode(it.blob), 400), exif = await it.blob.slice(0, 262144).arrayBuffer().then(readExif).catch(() => ({}));
         if (!it.sample) P = P.filter(p => !p.sample);
         const key = it.sample ? '' : it.key || 'ph:' + Date.now() + '-' + pid; if (key && !it.key) await putIdb(key, await pack(it.blob)).catch(() => {});
-        P.push({ id: ++pid, key, blob: it.blob, name: it.name || it.blob.name || 'photo', sm, exif, sample: !!it.sample, sel: S.sel, mod: S.mod || null, strength: S.strength, ev: S.all ? S.ev : 0, warm: S.all ? S.warm : 0, tint: S.all ? S.tint : 0, ...it.set });
+        P.push({ id: ++pid, key, blob: it.blob, name: it.name || it.blob.name || 'photo', sm, exif, sample: !!it.sample, sel: S.sel, mod: S.mod || null, strength: S.strength, ev: S.all ? S.ev : 0, warm: S.all ? S.warm : 0, tint: S.all ? S.tint : 0, flash: 0, fbg: 70, ...it.set, mask: it.mask || null, lit: it.mask ? Flash.light(sm, it.mask) : null });
         if (first < 0) first = P.length - 1;
       } catch { bad++; }
     }
@@ -121,7 +121,7 @@ function stripMarks() { [...$('strip').children].forEach((d, i) => { d.firstChil
 let stripT = 0;
 function stripDraw() { // small previews of every open photo, after the main picture has settled
   clearTimeout(stripT); if (P.length < 2 || !small) return; stripT = setTimeout(() => {
-    [...$('strip').children].forEach((d, i) => { const p = P[i]; if (!p) return; const r = lookOf(p); small.source(p.sm); const o = small.draw({ ...r, grain: 'Off' }, lutFor(r, 17, { ev: p.ev, warm: p.warm, tint: p.tint }), p.strength / 100), v = d.querySelector('canvas'); v.width = o.width; v.height = o.height; v.getContext('2d').drawImage(o, 0, 0); });
+    [...$('strip').children].forEach((d, i) => { const p = P[i]; if (!p) return; const r = lookOf(p); small.source(p.sm); small.flash(flOf(p)); const o = small.draw({ ...r, grain: 'Off' }, lutFor(r, 17, { ev: p.ev, warm: p.warm, tint: p.tint }), p.strength / 100), v = d.querySelector('canvas'); v.width = o.width; v.height = o.height; v.getContext('2d').drawImage(o, 0, 0); });
   }, 120);
 }
 
@@ -136,7 +136,7 @@ const adj = () => ({ ev: S.ev, warm: S.warm, tint: S.tint });
 let raf = 0;
 function draw() { stripDraw(); clearTimeout(remT); remT = setTimeout(() => { if (P.some(p => p.key)) remember(); }, 800); if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
 function paint() {
-  if (!big?.w) return; const r = current();
+  if (!big?.w) return; const r = current(); big.flash(showSrc ? null : flOf(P[cur]));
   compose($('view'), big.draw(r, lutFor(r, 33, adj()), showSrc ? 0 : S.strength / 100), r);
   $('now').textContent = (P.length > 1 ? `${cur + 1}/${P.length}  ` : '') + (showSrc ? tr('ต้นฉบับ') : r.name || tr('สูตรใหม่')); const m = !draft && !!S.mod; $('unmod').disabled = $('keepmod').disabled = !m; $('keepmod').classList.toggle('on', m);
 }
@@ -148,7 +148,7 @@ sampleBlob().then(decode).then(i => { demo = fit(i, 600); if (S.view === 'lib') 
 function thumbs() {
   const src = () => S.view === 'lib' ? demo || P[cur]?.sm : P[cur]?.sm;
   if (!small || !src()) return; const me = ++job, list = [...document.querySelectorAll('.card')].filter(c => c.offsetParent);
-  const step = () => { if (me !== job || !src()) return; small.source(src()); const t = performance.now();
+  const step = () => { if (me !== job || !src()) return; small.source(src()); if (S.view !== 'lib') small.flash(flOf(P[cur])); const t = performance.now();
     while (list.length && performance.now() - t < 14) { const c = list.shift(), r = byId(c.dataset.id); if (!r) continue;
       const v = c.querySelector('canvas'), s = small.draw({ ...r, grain: 'Off' }, lutFor(r, 17)); v.width = s.width; v.height = s.height; v.getContext('2d').drawImage(s, 0, 0); }
     if (list.length) setTimeout(step, 0); };
@@ -171,7 +171,7 @@ function compose(cv, img, r, ex) {
   const list = rows(r), narrow = w < h * 1.15, cols = narrow ? 2 : 4, nr = Math.ceil(list.length / cols);
   let l = 0, t = 0, b = 0;
   if (f === 'bar') b = 13 * u; if (f === 'border') { l = t = 4.5 * u; b = 13 * u; } if (f === 'polaroid') { l = t = 5 * u; b = 21 * u; } if (f === 'card') b = (13 + nr * 5.2) * u;
-  const W = Math.round(w + 2 * l), H = Math.round(h + t + b); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const W = Math.round(w + 2 * l), H = Math.round(h + t + b); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } cv.photo = { x: Math.round(l), y: Math.round(t), w, h };
   const paper = S.dark ? '#111312' : '#fff', ink = S.dark ? '#f3f5f3' : '#151a17', mut = S.dark ? '#a5ada8' : '#66706a';
   x.fillStyle = paper; x.fillRect(0, 0, W, H); x.drawImage(img, Math.round(l), Math.round(t));
   if (f === 'none') return;
@@ -238,7 +238,7 @@ function go(v) {
   closeInfo();
   S.view = v; keep(); for (const k of ['lib', 'imp', 'ed']) $(k).hidden = k !== v; $('home').hidden = v === 'ed';
   for (const b of $('home').children) b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-  if (v === 'ed') { marks(); frame(); } thumbs();
+  if (v === 'ed') { marks(); frame(); const b = $('tabs').querySelector('[aria-selected=true]'); if (b) $('tabs').scrollLeft = b.offsetLeft - ($('tabs').clientWidth - b.offsetWidth) / 2; } thumbs();
 }
 function put(r) { mine = mine.some(x => x.id === r.id) ? mine.map(x => x.id === r.id ? r : x) : mine.concat(r); keepAll(); }
 function keepAll() { note(store.set('film-recipes', mine) ? '' : tr('เก็บสูตรลงเครื่องไม่ได้ พื้นที่อาจเต็มหรือเปิดแบบส่วนตัวอยู่ กด “สำรองสูตร” ไว้ก่อน')); }
@@ -335,9 +335,9 @@ function openEdit(r, m = null) {
 function closeEdit() { draft = null; meta = null; $('edit').hidden = true; $('edit').replaceChildren(); $('tabs').hidden = $('top').hidden = false; tab(S.tab); go(editFrom); draw(); }
 
 // ---------- tabs ----------
-const PANE = { rec: 'rec', film: 'val', tone: 'val', wb: 'val', curve: 'curve', mix: 'mix', light: 'tune', frame: 'frame' };
+const PANE = { rec: 'rec', film: 'val', tone: 'val', wb: 'val', curve: 'curve', mix: 'mix', light: 'tune', flash: 'flash', frame: 'frame' };
 const PANES = [...new Set(Object.values(PANE))];
-function tab(t) { S.tab = PANE[t] ? t : 'rec'; keep(); if (draft) return; for (const b of $('tabs').children) { const on = b.dataset.t === S.tab; b.setAttribute('aria-selected', on); if (on) $('tabs').scrollTo({ left: b.offsetLeft - ($('tabs').clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } for (const p of PANES) $(p).hidden = PANE[S.tab] !== p; $('val').scrollTop = 0; vals(true); if (S.tab === 'frame') frame(); if (S.tab === 'rec') { marks(); thumbs(); } }
+function tab(t) { S.tab = PANE[t] ? t : 'rec'; keep(); if (draft) return; for (const b of $('tabs').children) { const on = b.dataset.t === S.tab; b.setAttribute('aria-selected', on); if (on) $('tabs').scrollTo({ left: b.offsetLeft - ($('tabs').clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } for (const p of PANES) $(p).hidden = PANE[S.tab] !== p; if (S.tab !== 'flash' && !flBusy) Flash.close(); $('val').scrollTop = 0; vals(true); if (S.tab === 'frame') frame(); if (S.tab === 'rec') { marks(); thumbs(); } }
 // Recipe values as tiles. Changes go to the open photo (its mod), never to the stored recipe.
 const TILES = { film: ['sim', 'grain', 'grainSize', 'cce', 'ccb', 'clarity', 'sharpness', 'nr'], tone: ['exp', 'highlight', 'shadow', 'color', 'monoWC', 'monoMG', 'dr', 'drp'], wb: ['wb', 'kelvin', 'wbR', 'wbB'] };
 const TICON = { sim: 'film', grain: 'grain', grainSize: 'size', cce: 'layer', ccb: 'drop', clarity: 'sharp', sharpness: 'sharp', nr: 'grain', exp: 'light', highlight: 'hi', shadow: 'lo', color: 'drop', monoWC: 'drop', monoMG: 'drop', dr: 'range', drp: 'range', wb: 'wb', kelvin: 'wb', wbR: 'drop', wbB: 'drop' };
@@ -383,6 +383,32 @@ function curves() {
   [...$('chs').children].forEach((b, c) => { b.setAttribute('aria-pressed', c === chOn); b.classList.toggle('mod', !Film.flat(l.slice(c * 5, c * 5 + 5))); });
   const dv = y[ptOn] - Film.LINE[ptOn]; $('cvsay').textContent = `${CHN[chOn]}  ${sg(dv)}`; box.querySelector('#cvfoot button').disabled = Film.flat(l);
 }
+// Flash: light the people or things chosen in the photo, let the rest go dark. Belongs to the photo, not the recipe.
+const flOf = p => p?.flash && p.lit ? { mask: p.lit, up: p.flash / 100, down: 1.6 * p.fbg / 100 } : null;
+let flBusy = false, flMsg = '';
+const flSay = s => { flMsg = s; if ($('flsay') && s) $('flsay').textContent = s; };
+function setMask(p, m) { p.mask = m; p.lit = Flash.light(p.sm, m); if (p.key) m.toBlob(async b => { if (b) putIdb(p.key + ':m', await pack(b)).catch(() => {}); }, 'image/png'); }
+async function flJob(say, fn) { // one at a time; the first run fetches the finder
+  if (flBusy) return; flBusy = true; flMsg = say; flashUI(); await new Promise(s => setTimeout(s, 30));
+  let bad = ''; try { await fn(); } catch (e) { console.warn(e); Flash.close(); for (const p of P) if (p.flash && !p.mask) p.flash = 0; bad = tr('ใช้แฟลชไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่'); }
+  flBusy = false; flMsg = bad; if (S.tab !== 'flash' || S.view !== 'ed') Flash.close(); flashUI(); draw(); thumbs();
+}
+const flFind = (list, force) => flJob(tr('กำลังหาคนในรูป… ครั้งแรกโหลดตัวช่วยประมาณ 10 MB'), async () => { for (const p of list) if (force || !p.mask) setMask(p, await Flash.people(await decode(p.blob))); });
+function flashUI() {
+  const box = $('flash'), p = P[cur]; if (box.hidden || !p) return;
+  const on = !!p.flash, t = el('input', { type: 'checkbox', id: 'flon', checked: on, disabled: flBusy });
+  t.onchange = () => { const l = [...targets()]; for (const q of l) q.flash = t.checked ? 100 : 0; S.flash = p.flash; if (t.checked && l.some(q => !q.mask)) flFind(l); else { flashUI(); draw(); thumbs(); } };
+  const s = (k, n, min, max) => slider('f-' + k, n, [min, max, 5], p[k], v => { for (const q of targets()) if (q.flash) q[k] = v; S[k] = v; draw(); }, v => v + '%');
+  const say = flMsg || (!on ? tr('ทำให้เหมือนเปิดแฟลชถ่าย คนสว่างขึ้น ฉากหลังมืดลง') : p.lit ? tr('แตะสิ่งของหรือคนในรูป เพื่อเพิ่มหรือเอาแฟลชออกจากตรงนั้น') : tr('ไม่พบคนในรูป แตะสิ่งที่อยากให้โดนแฟลชในรูปได้เลย'));
+  const note = el('p', { className: 'hint', id: 'flsay', textContent: say }); note.setAttribute('role', 'status'); const again = btn(tr('หาคนในรูปใหม่'), () => flFind([P[cur]], true)); again.disabled = flBusy;
+  box.replaceChildren(el('label', { className: 'chk' }, t, tr('เปิดแฟลช')), note, ...(on ? [s('flash', tr('แรงแฟลช'), 10, 150), s('fbg', tr('ฉากหลังมืดลง'), 0, 100), again] : [])); if (!flBusy) flMsg = '';
+}
+$('view').onclick = e => {
+  const p = P[cur], v = $('view'), q = v.photo; if (S.tab !== 'flash' || draft || flBusy || !p?.flash || !q) return;
+  const b = v.getBoundingClientRect(), k = Math.min(b.width / v.width, b.height / v.height), x = ((e.clientX - b.left - (b.width - v.width * k) / 2) / k - q.x) / q.w, y = ((e.clientY - b.top - (b.height - v.height * k) / 2) / k - q.y) / q.h;
+  if (x < 0 || y < 0 || x > 1 || y > 1) return; const old = p.mask;
+  flJob(tr('กำลังดูตรงที่แตะ…'), async () => { setMask(p, await Flash.tap(await decode(p.blob), old, { x, y })); toast(tr('ปรับจุดที่โดนแฟลชแล้ว'), tr('เลิกทำ'), () => { if (old) setMask(p, old); else { p.mask = p.lit = null; } flashUI(); draw(); thumbs(); }); });
+};
 // Colour mix: hue, saturation and lightness for one colour family at a time.
 let mixOn = 0;
 const MIXN = [tr('แดง'), tr('ส้ม'), tr('เหลือง'), tr('เขียว'), tr('ฟ้า'), tr('น้ำเงิน'), tr('ม่วง'), tr('ชมพู')], MIXC = Film.BANDS.map(([, h]) => `rgb(${Film.unLab(.7, .15 * Math.cos(h * Math.PI / 180), .15 * Math.sin(h * Math.PI / 180)).map(v => Math.round(v * 255))})`);
@@ -398,7 +424,7 @@ function mixer(fresh) {
   [...$('hues').children].forEach((b, i) => b.classList.toggle('mod', l.slice(i * 3, i * 3 + 3).some(Boolean))); box.lastChild.disabled = !l.some(Boolean);
 }
 function vals(fresh) {
-  if (!draft && S.tab === 'curve') return curves(); if (!draft && S.tab === 'mix') return mixer(fresh);
+  if (!draft && S.tab === 'flash') return flashUI(); if (!draft && S.tab === 'curve') return curves(); if (!draft && S.tab === 'mix') return mixer(fresh);
   const l = TILES[S.tab]; if (!l || draft) return; const r = withMod(S.sel, S.mod), stock = r.id.startsWith('stock:'), has = k => k === 'sim' || adjHas(k, r), box = $('tiles');
   let k0 = tileOn[S.tab]; if (!has(k0)) { k0 = tileOn[S.tab] = l.find(has); fresh = true; }
   if (box.dataset.t !== S.tab) { box.dataset.t = S.tab; fresh = true; box.replaceChildren(...l.map(k => { const b = btn('', () => { tileOn[S.tab] = k; vals(true); }); b.dataset.k = k; b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${TICON[k]}"/></svg>`; b.append(el('div', {}, el('span', { textContent: ADJ[k] }), el('b'))); return b; })); }
@@ -417,7 +443,7 @@ function frame() {
   $('frame').replaceChildren(g, el('label', {}, tr('ชื่อกล้องหลังคำว่า Shot on'), c), el('label', {}, d, tr('กรอบสีดำ')), el('p', { className: 'hint', textContent: tr('ถ้าเว้นว่างไว้ จะใช้ชื่อกล้องและค่าถ่ายที่ติดมากับไฟล์รูป (ถ้ามี)') })); framePics();
 }
 function framePics() { // each frame drawn around the open photo
-  if (!small || !P[cur] || $('frame').hidden) return; const r = current(), was = S.frame; small.source(P[cur].sm); const o = small.draw(r, lutFor(r, 17, adj()), S.strength / 100);
+  if (!small || !P[cur] || $('frame').hidden) return; const r = current(), was = S.frame; small.source(P[cur].sm); small.flash(flOf(P[cur])); const o = small.draw(r, lutFor(r, 17, adj()), S.strength / 100);
   for (const c of $('frame').querySelectorAll('canvas')) { S.frame = c.dataset.f; compose(c, o, r); } S.frame = was;
 }
 
@@ -432,7 +458,7 @@ async function save() {
     if (me !== saveN) break; $('outt').textContent = many ? tr('กำลังสร้างรูป {0} จาก {1}…', i + 1, list.length) : tr('กำลังสร้างรูป…'); await new Promise(s => setTimeout(s, 40));
     const c = el('canvas'); let full;
     try {
-      const r = { ...lookOf(p) }; full = fit(await decode(p.blob), Math.min(big.max, 8192), MAXPX); small.source(full); full.width = full.height = 0;
+      const r = { ...lookOf(p) }; full = fit(await decode(p.blob), Math.min(big.max, 8192), MAXPX); small.source(full); small.flash(flOf(p)); full.width = full.height = 0;
       compose(c, small.draw(r, lutFor(r, 33, { ev: p.ev, warm: p.warm, tint: p.tint }), p.strength / 100), r, p.exif); const blob = await toBlob(c); if (me !== saveN) break;
       files.push(jpeg(blob, r.name, Date.now().toString(36) + (many ? '-' + (i + 1) : ''))); const u = URL.createObjectURL(many ? await toBlob(fit(c, 480), .85) : blob); urls.push(u); box.append(el('img', { src: u, alt: tr('รูปที่ ') + (i + 1) }));
     } catch { bad.push(i + 1); } finally { c.width = c.height = 0; if (full) full.width = 0; }
@@ -718,8 +744,8 @@ if (/^https?:$/.test(location.protocol)) navigator.serviceWorker?.register('sw.j
 (async () => {
   const b = await idb('readonly', s => s.get('last')), l = [];
   if (b instanceof Blob) l.push({ blob: b });
-  else if (Array.isArray(b)) for (const x of b) { const blob = unpack(x.key && await idb('readonly', s => s.get(x.key))); if (blob) l.push({ blob, key: x.key, name: x.name, set: x.set, saved: true }); }
-  const known = new Set(l.map(x => x.key)), all = await idb('readonly', s => s.getAllKeys(IDBKeyRange.bound('ph:', 'ph:~'))) || []; if (P.length) return;
+  else if (Array.isArray(b)) for (const x of b) { const blob = unpack(x.key && await idb('readonly', s => s.get(x.key))); if (!blob) continue; const mk = x.set?.flash && unpack(await idb('readonly', s => s.get(x.key + ':m'))); l.push({ blob, key: x.key, name: x.name, set: x.set, saved: true, mask: mk ? await decode(mk).then(i => fit(i, 640)).catch(() => null) : null }); }
+  const known = new Set(l.flatMap(x => [x.key, x.key + ':m'])), all = await idb('readonly', s => s.getAllKeys(IDBKeyRange.bound('ph:', 'ph:~'))) || []; if (P.length) return;
   for (const k of all) if (!known.has(k)) await idb('readwrite', s => s.delete(k));
   if (l.length) await addPhotos(l);
   if (!P.length) await addSample();

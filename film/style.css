@@ -135,3 +135,4 @@ body:has(#roll:not([hidden])) #toast{top:auto;bottom:calc(76px + var(--sab))}
    Nothing can be drawn down there, so drop the padding for the home bar and match the colour of the screen above. See short() in app.js. */
 :root.short{--sab:0px}html{background:var(--bg)}
 html:has(#cam:not([hidden]),#roll:not([hidden]),#out:not([hidden])){background:#000}
+#flash .chk{margin-bottom:4px}#flash .hint{margin:0 0 12px}

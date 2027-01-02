@@ -2,6 +2,18 @@
 'use strict';
 const LANG = (() => { try { return localStorage.getItem('film-lang') === 'en' ? 'en' : 'th'; } catch { return 'th'; } })();
 const EN = {
+  "แฟลช": "Flash",
+  "กำลังหาคนในรูป… ครั้งแรกโหลดตัวช่วยประมาณ 10 MB": "Finding people\u2026 The first time downloads about 10 MB",
+  "ใช้แฟลชไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่": "Flash isn't available. Check your connection and try again",
+  "ทำให้เหมือนเปิดแฟลชถ่าย คนสว่างขึ้น ฉากหลังมืดลง": "Looks like a shot taken with flash: people get brighter, the background darker",
+  "แตะสิ่งของหรือคนในรูป เพื่อเพิ่มหรือเอาแฟลชออกจากตรงนั้น": "Tap a person or thing in the photo to add or remove the flash there",
+  "ไม่พบคนในรูป แตะสิ่งที่อยากให้โดนแฟลชในรูปได้เลย": "No people found. Tap what the flash should light",
+  "เปิดแฟลช": "Use flash",
+  "แรงแฟลช": "Flash power",
+  "ฉากหลังมืดลง": "Darker background",
+  "หาคนในรูปใหม่": "Find people again",
+  "กำลังดูตรงที่แตะ…": "Looking at the spot you tapped\u2026",
+  "ปรับจุดที่โดนแฟลชแล้ว": "Flash area changed",
   "เอารูปนี้ออก": "Remove this photo",
   "เส้นโค้ง": "Curves",
   "แยกสี": "Colours",
